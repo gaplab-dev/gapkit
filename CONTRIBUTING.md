@@ -1,0 +1,46 @@
+# Contributing to gapkit
+
+## Adding a skill
+
+- One folder per skill under `skills/`, holding a `SKILL.md`. Longer reference material goes in files beside it, linked from `SKILL.md`, so it loads only when the skill needs it.
+- Name the folder in kebab-case with no `gapkit-` prefix; the `name` in the frontmatter matches the folder. The plugin already namespaces skills, so `skills/review-pr/` is invoked as `/gapkit:review-pr`.
+- Add a row for the skill to the table in `README.md`.
+
+## Keep skills portable
+
+- Write the general process into the skill. Repo-specific rules (which doc to follow, which labels mean what) come from the consumer repo's `CLAUDE.md` or `AGENTS.md`, or from a doc those files point to.
+- Give every skill a sensible default for when the repo has no such rule, and list the rules it looks for in a "Repo rules" section of `SKILL.md`.
+- This repo is public. Keep internal details out of it: no project IDs, channel IDs, personal paths, emails, internal design content, or vendor plans.
+- Write everything in English.
+
+## Writing to the `.gapkit/` workspace
+
+Skills that produce files write them under `.gapkit/` at the consumer repo's root, which git always ignores.
+
+- One folder per area: `.gapkit/specs/`, `.gapkit/lessons/`, and so on. Reuse an existing area before adding one, and add new areas to the layout in `README.md`.
+- Before the first write, run `git check-ignore -q .gapkit/probe`. If it exits non-zero, run the `setup` skill first.
+- Write nowhere else in the consumer repo unless the user asked for that file.
+
+## Testing locally
+
+Clone the repo and add it as a local marketplace:
+
+```
+/plugin marketplace add ./gapkit
+/plugin install gapkit@gapkit
+```
+
+A plugin from a local-path marketplace loads from your working files at each session start, so edits take effect in the next session without a version bump.
+
+Run `claude plugin validate .` before opening a PR.
+
+## Scratch space
+
+`.scratch/` is gitignored. Use it for drafts, research notes, and experiments; nothing in it is committed or shipped to users. For personal ignore patterns outside `.scratch/`, use `.git/info/exclude` rather than editing `.gitignore`.
+
+## Pull requests and releases
+
+- Branch from `master`, open a PR, get one approval. PRs are squash merged.
+- The PR title becomes the commit message, so it must follow [Conventional Commits](https://www.conventionalcommits.org/): `feat: add review-pr skill`, `fix(propose-1-3-1): ...`. A check enforces this.
+- Release Please reads those commits and keeps a release PR open. Merging it bumps the version in `.claude-plugin/plugin.json`, updates `CHANGELOG.md`, and tags a release. Users only receive changes once a release is merged.
+- `version` lives only in `plugin.json`. Leave it out of `marketplace.json`, and leave it for Release Please to change.

@@ -1,0 +1,14 @@
+{
+  "name": "gapkit",
+  "description": "Gaplab's Claude Code plugin: portable skills for building software.",
+  "owner": {
+    "name": "Gaplab"
+  },
+  "plugins": [
+    {
+      "name": "gapkit",
+      "source": "./",
+      "description": "Portable Claude Code skills the Gaplab team uses to build Gaplab."
+    }
+  ]
+}
