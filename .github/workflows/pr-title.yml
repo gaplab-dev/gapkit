@@ -3,7 +3,7 @@ name: pr-title
 # Squash merges use the PR title as the commit message on master,
 # and Release Please reads those commits to pick the next version.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
@@ -13,8 +13,7 @@ jobs:
   conventional-title:
     runs-on: ubuntu-latest
     steps:
-      # Check the latest major tag when the repo is created.
-      - uses: amannn/action-semantic-pull-request@v5
+      - uses: amannn/action-semantic-pull-request@v6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
