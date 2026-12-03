@@ -1,6 +1,6 @@
 ---
 name: propose-1-3-1
-description: Frame a decision as 1-3-1 (one problem, three approaches with verdicts, one recommendation). Use when bringing the user an open question, a trade-off, or anything that needs their decision.
+description: "Frame a decision as 1-3-1 (one problem, three approaches with verdicts, one recommendation). Use when bringing the user an open question, a trade-off, or anything that needs their decision."
 ---
 
 # 1-3-1
