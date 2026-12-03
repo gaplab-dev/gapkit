@@ -1,0 +1,10 @@
+# Spawning a gapkit agent outside a workflow
+
+For one-off agents in the main session (the `architect`, the `devils-advocate` before Gate 1, the preflight `test-auditor`, a `writer`), use the Agent tool:
+
+- **Type**: `gapkit:<role>` when that agent type is listed; otherwise `general-purpose`, with the prompt opening "Read and follow `<plugin>/agents/<role>.md` as your role."
+- **Model and effort**: from `routing.md`, passed as the Agent tool's `model` and `effort`. This instruction is the explicit request that lets you set effort.
+- **Prompt**: the line "Wherever gapkit files say `<plugin>`, it means <the plugin root's absolute path>.", the run folder's absolute path, the lessons file `.gapkit/lessons/<role>.md` (absolute path), the specific inputs the role file asks for, and the repo rules the step needs with their sources.
+- **Several independent agents** (e.g. researchers on separate questions): send them in one message so they run in parallel.
+
+Inside a workflow, the scripts in `skills/lead/workflows/` build these prompts themselves.

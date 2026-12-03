@@ -19,16 +19,48 @@ To update:
 /plugin marketplace update gapkit
 ```
 
+## `/gapkit:lead`
+
+The orchestrator. It takes a ticket, a feature, a question or a vague idea, and runs it end to end with the human's time spent only where it matters:
+
+1. **Context** from human-made sources first (tickets, docs your `CLAUDE.md` points to), then tools and the web.
+2. **Grilling** until every decision that's expensive to reverse is made.
+3. **Spec, design, tickets and plan**, attacked by a devil's advocate.
+4. **Gate 1**: you approve the plan: tickets, agents, models, QA, cost.
+5. **Autonomous workflow**: test-first implementation, spec review, code review and test audit per ticket, model escalation on failure, integration on a local branch, then API, UI or security QA.
+6. **Gate 2**: you approve every outgoing action (push, PR, comments, tickets).
+7. **Lessons**: mistakes, by agents or humans, shape the next run.
+
+```
+/gapkit:lead [--mode=build|research|design|review|adapt] [--lean] [--fable] <intake>
+```
+
+- Modes: `build` (code), `research` (cited report), `design` (architecture proposal), `review` (verified review of a PR), `adapt` (heavy grilling for vague input, then one of the others). Without `--mode`, the lead picks.
+- `--lean` cuts tokens for smaller plans: lower effort and fewer agents, never on sensitive work.
+- `--fable` opts in to the strongest model for planning, architecture and security audit.
+
+Requires Claude Code's Workflow tool. The lead's rules for models and effort are in [`shared/routing.md`](shared/routing.md), and what each gate shows is in [`shared/gates.md`](shared/gates.md).
+
 ## The `.gapkit/` workspace
 
-gapkit skills write their output (specs, tickets, lessons) to `.gapkit/` at your repo root. It is never committed. Run `/gapkit:setup` once per repo; it asks whether to ignore `.gapkit/` through `.gitignore` (shared with the repo) or `.git/info/exclude` (only your clone, handy when contributing to someone else's repo). Skills that write to `.gapkit/` run setup themselves if it was skipped.
+gapkit skills write their output (runs with specs, tickets, plans and reports; lessons) to `.gapkit/` at your repo root. It is never committed. Run `/gapkit:setup` once per repo; it asks whether to ignore `.gapkit/` through `.gitignore` (shared with the repo) or `.git/info/exclude` (only your clone, handy when contributing to someone else's repo). Skills that write to `.gapkit/` run setup themselves if it was skipped. Layout: [`shared/workspace.md`](shared/workspace.md).
 
 ## Skills
 
 | Skill | What it does |
 |---|---|
+| [`lead`](skills/lead/SKILL.md) | Orchestrates intake → grill → plan → Gate 1 → autonomous build/review/QA → Gate 2 |
+| [`grill`](skills/grill/SKILL.md) | Grills you in rounds until every expensive-to-reverse decision is made |
+| [`spec`](skills/spec/SKILL.md) | Turns decisions into a spec, a design, tickets and a run plan |
+| [`qa-api`](skills/qa-api/SKILL.md) | QA for an HTTP API on a local server, including basic security checks |
+| [`qa-ui`](skills/qa-ui/SKILL.md) | Visual QA with Playwright at mobile, tablet and desktop widths |
+| [`security-audit`](skills/security-audit/SKILL.md) | Security audit of a diff with an exploit scenario per finding |
 | [`setup`](skills/setup/SKILL.md) | Makes git ignore the `.gapkit/` workspace in the current repo |
 | [`propose-1-3-1`](skills/propose-1-3-1/SKILL.md) | Frames a decision as one problem, three approaches with verdicts, and one recommendation |
+
+## Agents
+
+The lead's subagents, in [`agents/`](agents/): `architect`, `devils-advocate`, `implementer`, `spec-reviewer`, `code-reviewer`, `test-auditor`, `integrator`, `researcher`, `writer`.
 
 ## Contributing
 
@@ -36,4 +68,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Releases and `CHANGELOG.md` are generate
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The `grill` skill adapts Matt Pocock's `grilling` skill (MIT); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

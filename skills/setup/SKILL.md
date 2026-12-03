@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up the .gapkit/ workspace in the current repo so git ignores it, asking whether the rule goes in .gitignore or .git/info/exclude. Use when the user asks to set up gapkit, or before any gapkit skill writes to .gapkit/ and finds it is not ignored.
+description: "Set up the .gapkit/ workspace in the current repo so git ignores it, asking whether the rule goes in .gitignore or .git/info/exclude. Use when the user asks to set up gapkit, or before any gapkit skill writes to .gapkit/ and finds it is not ignored."
 ---
 
 # Setup
