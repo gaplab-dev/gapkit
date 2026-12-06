@@ -21,7 +21,7 @@ To update:
 
 ## The `.gapkit/` workspace
 
-gapkit skills write their output (specs, tickets, lessons) to `.gapkit/` at your repo root. It is never committed. Run `/gapkit:setup` once per repo; it asks whether to ignore `.gapkit/` through `.gitignore` (shared with the repo) or `.git/info/exclude` (only your clone, handy when contributing to someone else's repo). Skills that write to `.gapkit/` run setup themselves if it was skipped.
+gapkit skills write their output (specs, tickets, lessons) to `.gapkit/` at your repo root. It is never committed. Run `/gapkit:setup` once per repo; it asks whether to ignore `.gapkit/` through `.gitignore` (shared with the repo) or `.git/info/exclude` (only your clone, handy when contributing to someone else's repo). Skills that write to `.gapkit/` run setup themselves if it was skipped. `review-pr` keeps its drafts and its review worktree in `.gapkit/review-pr/<pr>/`.
 
 ## Skills
 
@@ -29,6 +29,7 @@ gapkit skills write their output (specs, tickets, lessons) to `.gapkit/` at your
 |---|---|
 | [`setup`](skills/setup/SKILL.md) | Makes git ignore the `.gapkit/` workspace in the current repo |
 | [`propose-1-3-1`](skills/propose-1-3-1/SKILL.md) | Frames a decision as one problem, three approaches with verdicts, and one recommendation |
+| [`review-pr`](skills/review-pr/SKILL.md) | Reviews a PR, branch or diff by running it and breaking the code once per claim, then drafts a review tied to one commit |
 
 ## Contributing
 
