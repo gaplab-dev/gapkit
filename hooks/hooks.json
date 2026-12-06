@@ -1,6 +1,9 @@
 {
-  "description": "gapkit: notes context size in an active /gapkit:lead session at about 150k, 350k and 500k tokens",
+  "description": "gapkit: in an active /gapkit:lead run, holds outgoing actions for Gate 2 and notes context size at about 150k, 350k and 500k tokens",
   "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash|mcp__.*", "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/gate-check.sh\"" }] }
+    ],
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/context-check.sh\"" }] }
     ],

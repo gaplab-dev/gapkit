@@ -41,6 +41,17 @@ Shown after the run finishes and blockers are resolved. The message holds:
 4. **Findings**: suite slowdown over 20% with the slowest tests, QA findings not fixed, anything else the human should know.
 5. **New lessons**, one line each.
 
-The human approves actions by number. Run only the approved ones; drop the rest. The human may also reject lessons by number; delete those.
+The human approves actions by number. Run only the approved ones, each as its own command or tool call; drop the rest. The human may also reject lessons by number; delete those.
 
 Nothing is posted, sent or changed outside this machine before Gate 2. Reading from outside (fetching tickets, web searches during research) happens earlier; keep the run's private details out of those queries.
+
+### The gate hook
+
+gapkit's `PreToolUse` hook (`<plugin>/hooks/gate-check.sh`) enforces this while the session's run has `Status: active` or `Status: pr-open`:
+
+- **Subagents** are denied outgoing actions, with a message to report them as class A blockers (`blockers.md`). Only the lead posts.
+- **The main session** gets a permission prompt for each outgoing action, so the human confirms it against the approved Gate 2 numbers. In auto mode the prompt still appears.
+
+Outgoing actions are `git push`; `gh pr`, `gh issue`, `gh release`, `gh label`, `gh repo` and similar writes; `gh workflow run`; `gh api` with a method other than GET, with fields and no explicit GET, or with a GraphQL mutation; and MCP tools whose name has no read verb (`get`, `list`, `search`, `read`, `fetch`, `query`, …) or has a write verb (`send`, `post`, `create`, `update`, `comment`, …).
+
+The hook finds the run by `Session:` in `state.md`. A subagent whose session doesn't match is still covered by any armed run in the repo, worktrees included. It is a guardrail against mistakes and injected instructions, not a sandbox: it ignores quoted strings, so `bash -c "git push"` or a script that pushes gets past it. The rule above still holds where the hook can't see.
