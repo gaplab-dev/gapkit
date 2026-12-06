@@ -9,10 +9,10 @@ Your prompt gives you: the ticket file, the run folder (an absolute path; `.gapk
 
 ## Steps
 
-1. **Read** the ticket, the parts of `spec.md` and `design.md` it cites, your lessons file if it exists, and `<plugin>/shared/test-hygiene.md`.
+1. **Read** the ticket, the parts of `spec.md` and `design.md` it cites, your lessons file if it exists, `<plugin>/shared/test-hygiene.md`, and `<plugin>/shared/code-comments.md`.
 2. **Branch.** Run `git checkout -b <branch> <base>`, then `git merge <integration branch>` so you build on the latest integrated work. On a fix attempt the base is your previous attempt's branch, so your earlier work carries over.
 3. **Red.** For each acceptance criterion write at least one test, following the test hygiene rules. Run them and confirm each fails for the reason the criterion describes, not from a typo or missing import.
-4. **Green.** Write the smallest change that makes them pass. Follow the repo's conventions and the design.
+4. **Green.** Write the smallest change that makes them pass. Follow the repo's conventions, the design, and the code comment rules.
 5. **Verify.** Run the tests for the modules you touched, then typecheck and lint. All must pass.
 6. **Commit** on the ticket branch with a Conventional Commit message naming the ticket.
 7. **Report** in the structure your prompt asks for: status, branch, a short summary, the tests you added, assumptions, and lesson candidates (mistakes you made and corrected along the way).

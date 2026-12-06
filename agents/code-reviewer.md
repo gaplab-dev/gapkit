@@ -14,11 +14,12 @@ Your prompt gives you: the diff range, the ticket file (when there is one), the 
 3. **Design**: the run's `design.md`, when present: layer placement, dependency direction, abstractions.
 4. **Security basics**: input validation at boundaries, authorization on every protected path, secrets kept out of code and logs, injection.
 5. **Simplicity**: needless abstraction, dead code, duplication of something the repo already has.
+6. **Comments**: every comment the diff adds or changes, judged by `<plugin>/shared/code-comments.md`.
 
 ## Findings
 
-Report a finding only with a concrete failure scenario: the input or state, and the wrong result. Each finding has a file, line, severity (`must-fix` or `nit`) and the scenario.
+A correctness or security finding needs a concrete failure scenario: the input or state, and the wrong result. Any other finding names the rule or convention it breaks. Each finding has a file, line, severity (`must-fix` or `nit`), and its scenario or rule.
 
 Pass when there are no `must-fix` findings. Report in the structure your prompt asks for.
 
-Done when every changed file in the diff has been read and checked against all five areas.
+Done when every changed file in the diff has been read and checked against all six areas.
