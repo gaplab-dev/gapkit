@@ -178,6 +178,44 @@ test('a failed ticket comes back with its branch and resumes after that attempt'
   assert.match(labels(second.calls, 'implement')[0].prompt, /Create branch gapkit\/s-01-a2 from gapkit\/s-01-a1\./)
 })
 
+test('a ticket whose run throws comes back with what resume needs, and resumes', async () => {
+  let n = 0
+  const first = await run(SCRIPT, plan(), responder({
+    implement: () => { if (n++ === 0) throw new Error('token budget spent') },
+  }))
+  const f = first.result.failed[0]
+  assert.match(f.reason, /token budget spent/)
+  assert.deepEqual([f.branch, f.attempt, f.route], ['gapkit/s-01-a1', 1, route('sonnet', 'medium')])
+
+  const second = await run(SCRIPT, plan({ resume: { '01': f } }), responder())
+  assert.match(labels(second.calls, 'implement')[0].prompt, /Create branch gapkit\/s-01-a2 from gapkit\/s-01-a1\./)
+  assert.equal(second.result.tickets[0].status, 'done')
+})
+
+test('an integrator that throws fails the ticket instead of the whole workflow', async () => {
+  const { result } = await run(SCRIPT, plan(), responder({
+    integrate: () => { throw new Error('token budget spent') },
+  }))
+  const f = result.failed[0]
+  assert.match(f.reason, /integrator/)
+  assert.deepEqual([f.branch, f.attempt], ['gapkit/s-01-a1', 1])
+})
+
+test('a QA agent that throws leaves the merged tickets in the result', async () => {
+  const { result } = await run(SCRIPT, plan({ qa: [{ kind: 'qa-api', model: 'sonnet', effort: 'medium' }] }), responder({
+    'qa-api': () => { throw new Error('token budget spent') },
+  }))
+  assert.equal(result.tickets[0].status, 'done')
+  assert.equal(result.qa[0].result, null)
+})
+
+test('an incomplete resume entry starts the ticket fresh instead of crashing', async () => {
+  const { result, calls, logs } = await run(SCRIPT, plan({ resume: { '01': { reason: 'ticket run died' } } }), responder())
+  assert.match(labels(calls, 'implement')[0].prompt, /Create branch gapkit\/s-01-a1 from gapkit\/s\./)
+  assert.ok(logs.some((l) => /starting fresh/.test(l)))
+  assert.equal(result.tickets[0].status, 'done')
+})
+
 test('a review that fails with no findings at all is rerun, not passed', async () => {
   let n = 0
   const { result, calls } = await run(SCRIPT, plan(), responder({

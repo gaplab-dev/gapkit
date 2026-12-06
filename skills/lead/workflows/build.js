@@ -193,43 +193,51 @@ async function runTicket(id, start) {
   let base = start.base
   let findings = start.findings
   let attempt = start.attempt
-  for (;;) {
-    // A sibling name, not a child: git can't hold both refs/heads/x and refs/heads/x/y.
-    const branch = `${A.integrationBranch}-${id}-a${attempt}`
-    const impl = await agent(implPrompt(id, branch, base, findings), {
-      label: `implement ${id} (a${attempt}, ${route.model}/${route.effort})`,
-      phase: 'Implement', schema: IMPL, isolation: 'worktree', ...as('implementer'), ...route,
-    })
-    if (!impl) return { id, status: 'failed', reason: 'implementer died', branch, attempt, route, history }
-    const step = { attempt, route, status: impl.status, summary: impl.summary }
-    history.push(step)
-    if (impl.status === 'blocked') {
-      return { id, status: 'blocked', branch: impl.branch, attempt, route, blocker: impl.blocker, impl, history }
-    }
-    if (impl.status === 'done') {
-      const r = await review(id, impl.branch)
-      step.review = r.results
-      if (r.died) return { id, status: 'failed', reason: 'a reviewer died or returned no usable result twice; review this ticket again', branch: impl.branch, attempt, route, history }
-      if (r.pass) return { id, status: 'done', branch: impl.branch, impl, attempt, route, history }
-      findings = r.mustFix
-    } else {
-      findings = impl.problems && impl.problems.length ? impl.problems : ['Tests or checks still fail; your previous attempt\'s work is committed on your base branch.']
-    }
-    const next = nextRoute(route)
-    if (!next) {
-      return {
-        id, status: 'blocked', branch: impl.branch, attempt, route, history,
-        blocker: {
-          question: `Ticket ${id} still fails at ${TOP.model}/${TOP.effort}. Grill further, work through it together, or widen the intake?`,
-          options: ['more grilling', 'work through it together', 'wider intake'],
-          recommendation: 'See the last attempt\'s findings: ' + findings.join(' | '),
-        },
+  let branch = null
+  try {
+    for (;;) {
+      // A sibling name, not a child: git can't hold both refs/heads/x and refs/heads/x/y.
+      branch = `${A.integrationBranch}-${id}-a${attempt}`
+      const impl = await agent(implPrompt(id, branch, base, findings), {
+        label: `implement ${id} (a${attempt}, ${route.model}/${route.effort})`,
+        phase: 'Implement', schema: IMPL, isolation: 'worktree', ...as('implementer'), ...route,
+      })
+      if (!impl) return { id, status: 'failed', reason: 'implementer died', branch, attempt, route, history }
+      const step = { attempt, route, status: impl.status, summary: impl.summary }
+      history.push(step)
+      if (impl.status === 'blocked') {
+        return { id, status: 'blocked', branch: impl.branch, attempt, route, blocker: impl.blocker, impl, history }
       }
+      if (impl.status === 'done') {
+        const r = await review(id, impl.branch)
+        step.review = r.results
+        if (r.died) return { id, status: 'failed', reason: 'a reviewer died or returned no usable result twice; review this ticket again', branch: impl.branch, attempt, route, history }
+        if (r.pass) return { id, status: 'done', branch: impl.branch, impl, attempt, route, history }
+        findings = r.mustFix
+      } else {
+        findings = impl.problems && impl.problems.length ? impl.problems : ['Tests or checks still fail; your previous attempt\'s work is committed on your base branch.']
+      }
+      const next = nextRoute(route)
+      if (!next) {
+        return {
+          id, status: 'blocked', branch: impl.branch, attempt, route, history,
+          blocker: {
+            question: `Ticket ${id} still fails at ${TOP.model}/${TOP.effort}. Grill further, work through it together, or widen the intake?`,
+            options: ['more grilling', 'work through it together', 'wider intake'],
+            recommendation: 'See the last attempt\'s findings: ' + findings.join(' | '),
+          },
+        }
+      }
+      log(`Ticket ${id}: attempt ${attempt} failed on ${route.model}/${route.effort}; moving to ${next.model}/${next.effort}`)
+      route = next
+      base = impl.branch
+      attempt += 1
     }
-    log(`Ticket ${id}: attempt ${attempt} failed on ${route.model}/${route.effort}; moving to ${next.model}/${next.effort}`)
-    route = next
-    base = impl.branch
-    attempt += 1
+  } catch (e) {
+    // A throw (agent() once the token budget is spent, say) still returns what resume needs, and the
+    // message reaches the human. The attempt's branch may or may not exist; a resumed implementer
+    // falls back to the integration branch when it doesn't.
+    return { id, status: 'failed', reason: `ticket run threw: ${(e && e.message) || e}`, branch, attempt, route, history }
   }
 }
 
@@ -241,13 +249,18 @@ async function integrate(result) {
     `Ticket branch: ${result.branch}`,
     `Baseline suite duration: ${A.baselineSeconds} seconds`,
   ].join('\n')
+  // A throw here would end the whole workflow; treat it like a dead integrator instead.
   return agent(p, { label: `integrate ${result.id}`, phase: 'Integrate', schema: INTEG, ...as('integrator'), ...A.integrator })
+    .catch(() => null)
 }
 
 // Where a ticket starts: after its last attempt when resuming, else fresh from the integration branch.
 function startOf(id) {
   const r = A.resume && A.resume[id]
-  if (r) return { route: r.route, base: r.branch, attempt: r.attempt + 1, findings: null }
+  if (r && Number.isInteger(r.attempt) && r.route && r.branch) {
+    return { route: r.route, base: r.branch, attempt: r.attempt + 1, findings: null }
+  }
+  if (r) log(`Ticket ${id}: resume entry lacks branch, attempt or route; starting fresh`)
   return { route: A.tickets[id].implementer, base: A.integrationBranch, findings: null, attempt: 1 }
 }
 
@@ -329,7 +342,7 @@ if (merged.length && A.qa && A.qa.length) {
       `Code under test: branch ${A.integrationBranch}, changes ${A.integrationBranch} compared with the base it started from.`,
       q.notes ? `Plan notes: ${q.notes}` : '',
     ].filter(Boolean).join('\n')
-    const res = await agent(p, { label: q.kind, phase: 'QA', schema: QA, model: q.model, effort: q.effort })
+    const res = await agent(p, { label: q.kind, phase: 'QA', schema: QA, model: q.model, effort: q.effort }).catch(() => null)
     qa.push({ kind: q.kind, result: res })
   }
 }
