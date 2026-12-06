@@ -10,12 +10,12 @@ Create it from `<plugin>/shared/templates/state.md` when the run folder is creat
 - before every message that asks the human something,
 - whenever a ticket finishes or a branch changes.
 
-Every update sets `Updated:` and rewrites **Next step** as one action a fresh session could start with. Set `Status: done` when the run closes.
+Every update sets `Updated:` and rewrites **Next step** as one action a fresh session could start with. When Gate 2 opened a PR, set `PR:` and `Status: pr-open`: the run waits for review. Set `Status: done` when the run closes.
 
 ## Resuming (`--resume <slug>`)
 
 1. Read `.gapkit/runs/<slug>/state.md`, then `spec.md`, `plan.md`, the tickets and `assumptions.md`.
-2. Set `Session:` to the current session and `Status: active`.
+2. Set `Session:` to the current session. A `pr-open` run continues in follow-up mode and keeps its status; any other run gets `Status: active`.
 3. Check the branches `state.md` names still exist; report any that don't.
 4. Continue from **Next step** in the mode file for `Mode:`. For the workflow phase, pass the done tickets as `done`, so finished work isn't redone.
 5. Tell the human, in two or three lines, where the run stands and what happens next.

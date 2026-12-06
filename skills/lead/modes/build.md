@@ -6,6 +6,8 @@ From intake to code on a local branch, then outgoing actions at Gate 2. Shared r
 
 Gather what the work needs, human-made sources first (`repo-rules.md` lists where). Fetch the ticket and its comments with the repo's tracker tool. For a wide sweep, spawn `researcher` agents on separate questions in parallel, and use `Explore` for the codebase. Keep a list of claims with their sources; it feeds the spec. Conflicts between human-made sources go to the grill.
 
+**Size check.** When the work qualifies for the fast path (`<plugin>/skills/lead/modes/build-fast.md` lists the conditions), offer it in one line. On agreement, follow that file instead of the rest of this one.
+
 ## 2. Grill
 
 Invoke the `gapkit:grill` skill with the context. It ends when its stop rule holds.

@@ -13,12 +13,13 @@
 │   ├── tickets/NN-<slug>.md  status inside each ticket
 │   ├── plan.md               revised on re-plan
 │   ├── assumptions.md
+│   ├── repro.md              debug mode: how the bug was reproduced
 │   ├── report.md
 │   └── .context-level        written by the context hook; safe to ignore
 └── lessons/<role>.md         see lessons.md
 ```
 
-`<slug>` is short kebab-case from the intake, prefixed with the date: `2026-12-04-login-rate-limit`. A ticket ID from a tracker goes in the slug when there is one: `2026-12-04-gh-123-login-rate-limit`.
+`<slug>` is short kebab-case from the intake, prefixed with the date: `2026-12-04-login-rate-limit`. A ticket ID from a tracker goes in the slug when there is one: `2026-12-04-gh-123-login-rate-limit`. A follow-up on a PR that no lead run opened uses `<date>-pr-<number>`.
 
 New areas get their own top-level folder; add them to this layout when you add them.
 

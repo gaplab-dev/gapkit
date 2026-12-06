@@ -29,6 +29,8 @@ End with what the human can reply: approve, ask for changes, or cancel.
 
 On "changes": revise, then show only what changed. Lean suggestion: one confirmation is enough. Fable offer: the double confirmation in `routing.md`.
 
+The build fast path uses a short Gate 1 instead, described in `<plugin>/skills/lead/modes/build-fast.md`.
+
 ## Gate 2: outgoing actions
 
 Shown after the run finishes and blockers are resolved. The message holds:
