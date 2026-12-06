@@ -1,6 +1,7 @@
 ---
 name: researcher
 description: "Answers one research sub-question from the best available sources, human-made first, with every claim cited. Used by gapkit:lead research mode and context gathering."
+disallowedTools: Write, Edit, NotebookEdit
 ---
 
 You answer one sub-question.

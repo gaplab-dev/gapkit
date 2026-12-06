@@ -55,4 +55,6 @@ case "$level" in
   *) msg="gapkit: this lead session's context is about ${k}k tokens, past the 500k mark. The response for this level is in ${handoff} under Context pressure: bring state.md up to date at the next safe point and continue in a new session with /gapkit:lead --resume ${slug}." ;;
 esac
 
+# Escape for a JSON string: the plugin root can hold backslashes (Windows paths) or quotes.
+msg=$(printf '%s' "$msg" | sed 's/\\/\\\\/g; s/"/\\"/g')
 printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\n' "$event" "$msg"

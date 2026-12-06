@@ -54,3 +54,7 @@ Intake: $ARGUMENTS
 When a gapkit note says this session's context has passed a size mark, respond as the Context pressure table in `<plugin>/shared/handoff.md` says.
 
 The run is complete when the mode file's last step is done, the lessons and report are written, and the human has the closing summary.
+
+## Repo rules
+
+Collected once per run with `<plugin>/shared/repo-rules.md`, which lists every item with its default, and recorded in `plan.md` with sources. The ones the lead itself acts on: test, typecheck and lint commands and their services; the base branch; the issue tracker; extra sensitive areas; items that need human sign-off; branch, commit and PR conventions; the language for outgoing text.

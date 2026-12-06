@@ -56,3 +56,10 @@ A round that would hold only class B questions means you're done. Do not act on 
 
 - Inside a `gapkit:lead` run: decisions, disagreements and accepted fog go into the run's `spec.md` (template: `<plugin>/shared/templates/spec.md`).
 - Standalone: summarize them in your reply, and offer to write them to `.gapkit/`.
+
+## Repo rules
+
+Looked up per `<plugin>/shared/repo-rules.md`:
+
+- Items that need human sign-off before changing (e.g. a "proposed" or "open" status label): always class A. Default: none beyond the classes in `blockers.md`.
+- Extra sensitive areas: decisions touching them are class A. Default: the areas in `routing.md`.

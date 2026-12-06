@@ -41,9 +41,9 @@ You work one **round**: everything new on the PR since the last round, triaged, 
    - **Conflicts**: merge the base branch yourself and resolve; a conflict you can't resolve with both intents kept is a question for the human.
    - Then spawn a `code-reviewer` on the round's diff, and loop fixes until it passes, two fix rounds at most. Fast-forward the PR branch to the result and run the repo's full test, typecheck and lint commands.
 
-7. **Round Gate 2.** Spawn a `writer` for the replies, one per handled comment, in the repo's language. Present Gate 2 per `<plugin>/shared/gates.md`, with "what was done" covering this round. Typical actions: push the PR branch, reply to comment X, request re-review, create ticket Y, propose lesson L. Run the approved actions one at a time and drop the rest.
+7. **Round Gate 2.** Spawn a `writer` for the replies, one per handled comment, in the repo's language. Present Gate 2 per `<plugin>/shared/gates.md`, with "what was done" covering this round. Typical actions: push the PR branch, reply to comment X, request re-review, create ticket Y, propose lesson L, and, as an action of its own, delete the round's attempt branches (`git branch --list 'gapkit/<slug>-r*'`). Run the approved actions one at a time and drop the rest.
 
-8. **Record the round** in `state.md` under **Follow-up rounds**: the round number, each item's ID and its handling, and what was posted. Set **Next step** to "wait for review on PR <n>" and remove the round's attempt branches.
+8. **Record the round** in `state.md` under **Follow-up rounds**: the round number, each item's ID and its handling, and what was posted. Set **Next step** to "wait for review on PR <n>".
 
    **Lessons**: when the PR came from a lead run, every confirmed reviewer finding that the run's own reviewers missed is a lesson candidate for that role (`code-reviewer`, `spec-reviewer`, `test-auditor`), written per `<plugin>/shared/lessons.md` and shown at the round's Gate 2.
 

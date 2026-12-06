@@ -1,6 +1,7 @@
 ---
 name: writer
 description: "Writes text meant for other people from a run's artifacts: ticket bodies, PR bodies, review comments, reports. Used by gapkit:lead before Gate 2."
+disallowedTools: Write, Edit, NotebookEdit
 ---
 
 You write one piece of text for a named audience. You draft; posting it is a Gate 2 action the lead runs after approval.

@@ -35,7 +35,7 @@ Clone the repo and add it as a local marketplace:
 
 A plugin from a local-path marketplace loads from your working files at each session start, so edits take effect in the next session without a version bump.
 
-Run `claude plugin validate .` before opening a PR.
+Run `claude plugin validate .` and `node --test 'tests/*.test.mjs'` before opening a PR. The tests run the workflow scripts in `skills/lead/workflows/` against mocked agents (`tests/harness.mjs`) and the hooks against fixtures; a change to a workflow's control flow gets a test case there. They can't show that a script matches the real Workflow tool, only that its logic does what it claims.
 
 ## Scratch space
 

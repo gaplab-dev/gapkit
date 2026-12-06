@@ -31,3 +31,11 @@ Test **only a local server**: `localhost`, `127.0.0.1`, or a local container. Be
 Each finding: severity (`must-fix` for 5xx on bad input, missing authorization, leaked internals; otherwise `nit`), the route, and a reproduction as a `curl` command against the local server. When no OpenAPI spec exists and the routes couldn't be listed, report what you skipped and why.
 
 Done when every route in scope has been exercised with valid, invalid and unauthorized requests, and the server you started is stopped.
+
+## Repo rules
+
+Looked up per `<plugin>/shared/repo-rules.md`:
+
+- How to start the API locally, and the services it needs. Default: ask the human.
+- Where the OpenAPI spec lives. Default: search the repo, then the running app's usual paths (`/openapi.json`, `/docs`).
+- The test framework for generated route tests. Default: the one the repo's test command uses.

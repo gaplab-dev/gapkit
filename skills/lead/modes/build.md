@@ -39,13 +39,14 @@ Call the Workflow tool with `scriptPath: "<plugin>/skills/lead/workflows/build.j
 - `pluginRoot` is `<plugin>`; `runDir` and `lessonsDir` are absolute paths.
 - Model and effort for every role come from `routing.md`, adjusted for `--lean` and fable.
 - `maxParallel` is the plan's value (default 3).
-- `done` and `answers` are empty on the first run.
+- `agentPrefix` per `spawning.md`.
+- `done`, `resume` and `answers` are empty on the first run.
 
 ## 8. After the workflow returns
 
 1. Update each ticket's `Status:` line; write each blocker into its ticket under `## Blocker`; append the returned assumptions to `assumptions.md`.
 2. **Blocked or failed tickets**: ask the human about all of them in one message. For a ticket that failed at the top of the escalation ladder, offer the three ways forward in `blockers.md`. For a denied command, ask whether it may run; on approval run it yourself here, and pass its outcome as that ticket's answer. Record the answers in the ticket files.
-3. If an answer changes the plan (a class A change), revise the plan and go back to Gate 1, showing only what changed. Otherwise run the workflow again with the same script and `args`, plus `done` (each finished ticket and its branch) and `answers` (ticket ID → the human's answer). Finished tickets are skipped; blocked and dependent ones run.
+3. If an answer changes the plan (a class A change), revise the plan and go back to Gate 1, showing only what changed. Otherwise run the workflow again with the same script and `args`, plus `done` (each finished ticket and its branch), `resume` (each blocked or failed ticket's `branch`, `attempt` and `route`, as the workflow returned them) and `answers` (ticket ID → the human's answer). Finished tickets are skipped; blocked and failed tickets continue on a new attempt from their last branch, on the same model; dependent ones run.
 4. **QA must-fix findings**: write one fix ticket per finding and run the workflow once more for them. Findings still open after that round go to Gate 2.
 
 ## 9. Catch up with the base branch

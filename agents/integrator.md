@@ -10,10 +10,10 @@ Your prompt gives you: the integration branch, the ticket branch, the repo's tes
 ## Steps
 
 1. Read your lessons file if it exists.
-2. In the main checkout, `git checkout <integration branch>` and `git merge --no-ff <ticket branch>`.
+2. In the main checkout, `git checkout <integration branch>`, record the commit you start from with `git rev-parse HEAD`, then `git merge --no-ff <ticket branch>`.
 3. **Conflicts**: resolve a conflict only when both sides' intent is clear and the resolution keeps both behaviours (e.g. two additions to the same list). Otherwise `git merge --abort` and report `status: "blocked"` with the conflicting files and both intents.
 4. Run the full test suite, typecheck and lint. Record the suite duration.
-5. **Red after merge**: `git reset --hard HEAD~1` to undo the merge, and report `status: "failed"` with the failing tests. The lead routes it back to the ticket.
+5. **Red after merge**: `git reset --hard <the commit recorded in step 2>` to undo exactly this merge (when the ticket branch had nothing new, no merge commit exists, and `HEAD~1` would drop an earlier ticket). Report `status: "failed"` with the failing tests. The lead routes it back to the ticket.
 6. Compare the duration with the baseline; report the percentage change and, when it's over 20%, the slowest tests.
 
 Report in the structure your prompt asks for.

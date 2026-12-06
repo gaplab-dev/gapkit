@@ -36,3 +36,11 @@ Three different things, kept apart:
    - Cost: count the agents: per ticket one implementer and the reviewers, plus integration, QA, architect and devil's advocate; note how many run on opus or fable.
 
 Done when every spec behaviour is covered by at least one ticket's acceptance criteria, every ticket has a routing in the plan, and the plan's layers respect dependencies and shared files.
+
+## Repo rules
+
+Looked up per `<plugin>/shared/repo-rules.md`:
+
+- Extra sensitive areas, for marking tickets sensitive. Default: the areas in `routing.md`.
+- Architecture decisions and design docs to cite. Default: none; the `architect` reads the existing code's structure.
+- Test commands, for the plan's QA and preflight. Default: the manifest's scripts.

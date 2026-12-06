@@ -36,3 +36,11 @@ Test **only a locally running app**. Installing Playwright or its browsers is a 
 Each finding: severity (`must-fix` for content that's unreadable, hidden or unusable at a viewport; otherwise `nit`), the page, state and viewport, the element, and the screenshot path.
 
 Done when every page and state in scope has layout-check results and a reviewed screenshot at all three viewports, and the app you started is stopped.
+
+## Repo rules
+
+Looked up per `<plugin>/shared/repo-rules.md`:
+
+- How to start the app locally, and the services it needs. Default: ask the human.
+- How to reach signed-in states (a local test account or seed command). Default: ask the human; never use real credentials.
+- Extra viewports the repo targets. Default: the three above.

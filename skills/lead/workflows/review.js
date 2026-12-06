@@ -11,10 +11,14 @@ export const meta = {
 // args: { pluginRoot, runDir, lessonsDir, slug, lean, range, headRef,
 //         ticketFile,  // optional: absolute path to the ticket/spec the change implements
 //         commands: { test, typecheck, lint },
+//         execute,     // true only when the human opted in to running the PR's code on this machine
+//         agentPrefix, // optional: "gapkit:" when gapkit's agent types are listed in the session
 //         reviewers: [{ kind: "spec-reviewer" | "code-reviewer" | "test-auditor" | "security-audit", model, effort }],
 //         devilsAdvocate: { model, effort } }
 
 const A = args
+const as = (role) => (A.agentPrefix && role !== 'security-audit' ? { agentType: `${A.agentPrefix}${role}` } : {})
+const RUNS_CODE = ['test-auditor', 'security-audit']
 
 const REVIEW = {
   type: 'object',
@@ -61,6 +65,9 @@ function prompt(r) {
     `Head: ${A.headRef}`,
     A.ticketFile ? `What the change should do: ${A.ticketFile}` : 'No ticket or spec was given; review the change on its own terms.',
     r.kind === 'test-auditor' ? 'Audit: ticket' : '',
+    RUNS_CODE.includes(r.kind) && !A.execute
+      ? 'Read-only: the human has not opted in to running this PR\'s code. Do not run its tests, scripts or app; judge from reading the code, and list the checks you skipped.'
+      : '',
     A.lean ? 'This run is lean: follow the lean instructions in your role file.' : '',
   ].filter(Boolean).join('\n')
 }
@@ -68,7 +75,7 @@ function prompt(r) {
 const reviewed = await pipeline(
   A.reviewers,
   (r) => agent(prompt(r), {
-    label: r.kind, phase: 'Review', schema: REVIEW, model: r.model, effort: r.effort,
+    label: r.kind, phase: 'Review', schema: REVIEW, ...as(r.kind), model: r.model, effort: r.effort,
     ...(r.kind === 'test-auditor' ? { isolation: 'worktree' } : {}),
   }),
   (res, r) => {
@@ -84,7 +91,7 @@ const reviewed = await pipeline(
         `Try to show this ${r.kind} finding is not real. Default to real=false when its failure scenario can't be confirmed by reading the code.`,
         JSON.stringify(f, null, 2),
       ].join('\n'),
-      { label: `refute ${r.kind}`, phase: 'Refute', schema: VERDICT, ...A.devilsAdvocate },
+      { label: `refute ${r.kind}`, phase: 'Refute', schema: VERDICT, ...as('devils-advocate'), ...A.devilsAdvocate },
     ).then((v) => ({ ...f, verdict: v })))).then((checked) => ({
       kind: r.kind,
       confirmed: checked.filter(Boolean).filter((f) => !f.verdict || f.verdict.real),

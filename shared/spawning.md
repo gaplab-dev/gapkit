@@ -7,4 +7,4 @@ For one-off agents in the main session (the `architect`, the `devils-advocate` b
 - **Prompt**: the line "Wherever gapkit files say `<plugin>`, it means <the plugin root's absolute path>.", the run folder's absolute path, the lessons file `.gapkit/lessons/<role>.md` (absolute path), the specific inputs the role file asks for, and the repo rules the step needs with their sources.
 - **Several independent agents** (e.g. researchers on separate questions): send them in one message so they run in parallel.
 
-Inside a workflow, the scripts in `skills/lead/workflows/` build these prompts themselves.
+Inside a workflow, the scripts in `skills/lead/workflows/` build these prompts themselves. Pass them `agentPrefix: "gapkit:"` when the `gapkit:<role>` agent types are listed, so each agent runs as its own type with the tool limits in its frontmatter (read-only roles can't write files); without it, agents run as the default type.

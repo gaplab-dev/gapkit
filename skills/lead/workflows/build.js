@@ -13,19 +13,26 @@ export const meta = {
 // args (built by the lead from plan.md; see skills/lead/modes/build.md):
 // {
 //   pluginRoot, runDir, lessonsDir, slug, integrationBranch,
-//   commands: { test, typecheck, lint }, baselineSeconds, lean, maxParallel,
+//   commands: { test, typecheck, lint }, baselineSeconds, lean,
+//   maxParallel,                         // optional, default 3
+//   agentPrefix,                         // optional: "gapkit:" when gapkit's agent types are listed in the session
 //   layers: [["01","02"], ["03"]],
 //   tickets: { "01": { file, title, dependsOn: [], sensitive, implementer: {model, effort},
 //                      specReviewer: {model, effort}, codeReviewer: {model, effort} } },
 //   testAuditor: {model, effort}, integrator: {model, effort},
 //   done: { "01": { branch } },          // finished in an earlier run of this plan
+//   resume: { "02": { branch, attempt, route } }, // blocked or failed in an earlier run: continue after that attempt
 //   answers: { "02": "human's answer" }, // blocker answers since the last run
 //   qa: [{ kind: "qa-api" | "qa-ui" | "security-audit", model, effort, notes }]
 // }
 
 const A = args
+const P = Math.max(1, A.maxParallel || 3)
 const TOP = { model: 'opus', effort: 'high' }
 const LADDER = [{ model: 'haiku', effort: 'low' }, { model: 'sonnet', effort: 'medium' }, TOP]
+
+// The role's own agent type carries its tool limits; without the prefix, agents get the default type.
+const as = (role) => (A.agentPrefix ? { agentType: `${A.agentPrefix}${role}` } : {})
 
 const IMPL = {
   type: 'object',
@@ -146,24 +153,36 @@ async function review(id, branch) {
   const range = `${A.integrationBranch}...${branch}`
   const common = `\n\nTicket: ${A.runDir}/${t.file}\nDiff range: ${range}\nTicket branch: ${branch}`
   const jobs = []
-  if (!A.lean) {
+  // Lean merges the spec check into code review, except on sensitive tickets (routing.md).
+  if (!A.lean || t.sensitive) {
     jobs.push(() => agent(header('spec-reviewer', agentFile('spec-reviewer')) + common,
-      { label: `spec review ${id}`, phase: 'Review', schema: REVIEW, ...t.specReviewer }))
+      { label: `spec review ${id}`, phase: 'Review', schema: REVIEW, ...as('spec-reviewer'), ...t.specReviewer }))
   }
   jobs.push(() => agent(header('code-reviewer', agentFile('code-reviewer')) + common,
-    { label: `code review ${id}`, phase: 'Review', schema: REVIEW, ...t.codeReviewer }))
+    { label: `code review ${id}`, phase: 'Review', schema: REVIEW, ...as('code-reviewer'), ...t.codeReviewer }))
   jobs.push(() => agent(header('test-auditor', agentFile('test-auditor')) + common + '\nAudit: ticket',
-    { label: `test audit ${id}`, phase: 'Review', schema: REVIEW, isolation: 'worktree', ...A.testAuditor }))
+    { label: `test audit ${id}`, phase: 'Review', schema: REVIEW, isolation: 'worktree', ...as('test-auditor'), ...A.testAuditor }))
   const results = await parallel(jobs)
-  if (results.some((r) => !r)) return { pass: false, mustFix: ['A reviewer died before finishing; review again.'], results }
+  // A dead reviewer, or one that fails the ticket without a single finding, says nothing about the
+  // ticket: rerun only that review, once.
+  const unusable = (r) => !r || (!r.pass && !(r.findings && r.findings.length))
+  const bad = results.map((r, i) => (unusable(r) ? i : null)).filter((i) => i !== null)
+  if (bad.length) {
+    const again = await parallel(bad.map((i) => jobs[i]))
+    bad.forEach((i, k) => { results[i] = again[k] })
+    if (results.some(unusable)) return { died: true, results }
+  }
+  // Role files define pass as "no must-fix findings"; a bare pass:false with only nits counts as a pass.
   const mustFix = results.flatMap((r) => r.findings.filter((f) => f.severity === 'must-fix').map(describe))
-  return { pass: results.every((r) => r.pass) && mustFix.length === 0, mustFix, results }
+  return { pass: mustFix.length === 0, mustFix, results }
 }
 
 function nextRoute(route) {
   if (route.model === TOP.model && route.effort === TOP.effort) return null
   if (route.model === 'opus' || route.model === 'fable') return TOP
   const i = LADDER.findIndex((r) => r.model === route.model)
+  // A model outside the ladder (a full model ID, say) goes straight to the top rung.
+  if (i === -1) return TOP
   return LADDER[Math.min(i + 1, LADDER.length - 1)]
 }
 
@@ -179,24 +198,27 @@ async function runTicket(id, start) {
     const branch = `${A.integrationBranch}-${id}-a${attempt}`
     const impl = await agent(implPrompt(id, branch, base, findings), {
       label: `implement ${id} (a${attempt}, ${route.model}/${route.effort})`,
-      phase: 'Implement', schema: IMPL, isolation: 'worktree', ...route,
+      phase: 'Implement', schema: IMPL, isolation: 'worktree', ...as('implementer'), ...route,
     })
-    if (!impl) return { id, status: 'failed', reason: 'implementer died', branch, history }
+    if (!impl) return { id, status: 'failed', reason: 'implementer died', branch, attempt, route, history }
     const step = { attempt, route, status: impl.status, summary: impl.summary }
     history.push(step)
-    if (impl.status === 'blocked') return { id, status: 'blocked', branch: impl.branch, blocker: impl.blocker, impl, history }
+    if (impl.status === 'blocked') {
+      return { id, status: 'blocked', branch: impl.branch, attempt, route, blocker: impl.blocker, impl, history }
+    }
     if (impl.status === 'done') {
       const r = await review(id, impl.branch)
       step.review = r.results
+      if (r.died) return { id, status: 'failed', reason: 'a reviewer died or returned no usable result twice; review this ticket again', branch: impl.branch, attempt, route, history }
       if (r.pass) return { id, status: 'done', branch: impl.branch, impl, attempt, route, history }
       findings = r.mustFix
     } else {
-      findings = impl.problems && impl.problems.length ? impl.problems : ['Tests or checks still fail; see your previous attempt.']
+      findings = impl.problems && impl.problems.length ? impl.problems : ['Tests or checks still fail; your previous attempt\'s work is committed on your base branch.']
     }
     const next = nextRoute(route)
     if (!next) {
       return {
-        id, status: 'blocked', branch: impl.branch, history,
+        id, status: 'blocked', branch: impl.branch, attempt, route, history,
         blocker: {
           question: `Ticket ${id} still fails at ${TOP.model}/${TOP.effort}. Grill further, work through it together, or widen the intake?`,
           options: ['more grilling', 'work through it together', 'wider intake'],
@@ -219,7 +241,14 @@ async function integrate(result) {
     `Ticket branch: ${result.branch}`,
     `Baseline suite duration: ${A.baselineSeconds} seconds`,
   ].join('\n')
-  return agent(p, { label: `integrate ${result.id}`, phase: 'Integrate', schema: INTEG, ...A.integrator })
+  return agent(p, { label: `integrate ${result.id}`, phase: 'Integrate', schema: INTEG, ...as('integrator'), ...A.integrator })
+}
+
+// Where a ticket starts: after its last attempt when resuming, else fresh from the integration branch.
+function startOf(id) {
+  const r = A.resume && A.resume[id]
+  if (r) return { route: r.route, base: r.branch, attempt: r.attempt + 1, findings: null }
+  return { route: A.tickets[id].implementer, base: A.integrationBranch, findings: null, attempt: 1 }
 }
 
 const results = {}
@@ -240,11 +269,9 @@ for (const layer of A.layers) {
       todo.push(id)
     }
   }
-  for (let i = 0; i < todo.length; i += A.maxParallel) {
-    const chunk = todo.slice(i, i + A.maxParallel)
-    const ran = await parallel(chunk.map((id) => () => runTicket(id, {
-      route: A.tickets[id].implementer, base: A.integrationBranch, findings: null, attempt: 1,
-    })))
+  for (let i = 0; i < todo.length; i += P) {
+    const chunk = todo.slice(i, i + P)
+    const ran = await parallel(chunk.map((id) => () => runTicket(id, startOf(id))))
     // Merge one at a time: each merge must see the previous one.
     for (let j = 0; j < chunk.length; j += 1) {
       let r = ran[j] || { id: chunk[j], status: 'failed', reason: 'ticket run died' }
@@ -266,12 +293,26 @@ for (const layer of A.layers) {
         if (r.status === 'done') {
           if (!integ) r = { ...r, status: 'failed', reason: 'integrator died' }
           else if (integ.status === 'merged') r = { ...r, integration: integ }
-          else r = { ...r, status: integ.status === 'blocked' ? 'blocked' : 'failed', integration: integ, reason: integ.details }
+          else if (integ.status === 'blocked') {
+            r = {
+              ...r, status: 'blocked', integration: integ, reason: integ.details,
+              blocker: {
+                question: `Merging ticket ${r.id} into ${A.integrationBranch} conflicts and the integrator couldn't keep both sides' intent. How should it be resolved?`,
+                options: ['resolve it together in the main session', 'change the ticket so it no longer conflicts'],
+                recommendation: `Conflict details: ${integ.details}`,
+              },
+            }
+          } else r = { ...r, status: 'failed', integration: integ, reason: integ.details }
         }
       }
       results[r.id] = r
     }
   }
+}
+
+// Every planned ticket must come back with a result, so a ticket missing from the layers can't vanish silently.
+for (const id of Object.keys(A.tickets)) {
+  if (!results[id]) results[id] = { id, status: 'failed', reason: 'not in any layer of the plan; the workflow never ran it' }
 }
 
 const merged = Object.values(results).filter((r) => r.status === 'done')
@@ -297,8 +338,8 @@ const all = Object.values(results)
 const lastSuite = all.map((r) => r.integration).filter(Boolean).pop()
 return {
   tickets: all,
-  blocked: all.filter((r) => r.status === 'blocked').map((r) => ({ id: r.id, branch: r.branch, blocker: r.blocker })),
-  failed: all.filter((r) => r.status === 'failed').map((r) => ({ id: r.id, reason: r.reason })),
+  blocked: all.filter((r) => r.status === 'blocked').map((r) => ({ id: r.id, branch: r.branch, attempt: r.attempt, route: r.route, blocker: r.blocker })),
+  failed: all.filter((r) => r.status === 'failed').map((r) => ({ id: r.id, reason: r.reason, branch: r.branch, attempt: r.attempt, route: r.route })),
   skipped: all.filter((r) => r.status === 'skipped').map((r) => ({ id: r.id, reason: r.reason })),
   qa,
   suite: lastSuite ? { seconds: lastSuite.suiteSeconds, slowdownPercent: lastSuite.slowdownPercent, slowestTests: lastSuite.slowestTests } : null,

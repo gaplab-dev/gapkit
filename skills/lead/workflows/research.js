@@ -10,9 +10,11 @@ export const meta = {
 
 // args: { pluginRoot, runDir, lessonsDir, slug, lean, question,
 //         subquestions: [{ id, question, model, effort }],
-//         devilsAdvocate: { model, effort } }
+//         devilsAdvocate: { model, effort },
+//         agentPrefix }  // optional: "gapkit:" when gapkit's agent types are listed in the session
 
 const A = args
+const as = (role) => (A.agentPrefix ? { agentType: `${A.agentPrefix}${role}` } : {})
 
 const ANSWER = {
   type: 'object',
@@ -69,13 +71,13 @@ function header(role) {
 const answered = await pipeline(
   A.subquestions,
   (sq) => agent(`${header('researcher')}\n\nYour sub-question (${sq.id}): ${sq.question}`, {
-    label: `research ${sq.id}`, phase: 'Research', schema: ANSWER, model: sq.model, effort: sq.effort,
+    label: `research ${sq.id}`, phase: 'Research', schema: ANSWER, ...as('researcher'), model: sq.model, effort: sq.effort,
   }),
   (ans, sq) => {
     if (!ans) return { id: sq.id, question: sq.question, answer: null, objections: [] }
     return agent(
       `${header('devils-advocate')}\n\nAttack this research conclusion.\nSub-question (${sq.id}): ${sq.question}\nConclusion and findings:\n${JSON.stringify(ans, null, 2)}`,
-      { label: `refute ${sq.id}`, phase: 'Refute', schema: OBJECTIONS, ...A.devilsAdvocate },
+      { label: `refute ${sq.id}`, phase: 'Refute', schema: OBJECTIONS, ...as('devils-advocate'), ...A.devilsAdvocate },
     ).then((obj) => ({ id: sq.id, question: sq.question, answer: ans, objections: obj ? obj.objections : [] }))
   },
 )

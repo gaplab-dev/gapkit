@@ -43,4 +43,4 @@ Shown after the run finishes and blockers are resolved. The message holds:
 
 The human approves actions by number. Run only the approved ones; drop the rest. The human may also reject lessons by number; delete those.
 
-Nothing leaves the machine before Gate 2.
+Nothing is posted, sent or changed outside this machine before Gate 2. Reading from outside (fetching tickets, web searches during research) happens earlier; keep the run's private details out of those queries.
