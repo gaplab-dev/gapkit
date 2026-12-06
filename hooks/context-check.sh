@@ -17,9 +17,11 @@ event=$(json_string hook_event_name)
 [ -n "$session" ] && [ -n "$cwd" ] && [ -n "$event" ] || exit 0
 
 root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || exit 0
-state=$(grep -l -F "Session: $session" "$root"/.gapkit/runs/*/state.md 2>/dev/null | head -n 1)
+# The active run for this session; an earlier done run for it may sort first.
+state=$(grep -l -F "Session: $session" "$root"/.gapkit/runs/*/state.md 2>/dev/null | while IFS= read -r f; do
+  grep -q '^Status: active' "$f" && printf '%s' "$f" && break
+done)
 [ -n "$state" ] || exit 0
-grep -q '^Status: active' "$state" || exit 0
 [ -f "$transcript" ] || exit 0
 
 # Context in use = input + cache creation + cache read of the latest main-thread response.
