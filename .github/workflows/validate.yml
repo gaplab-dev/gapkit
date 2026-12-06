@@ -19,3 +19,5 @@ jobs:
       # Pin the Claude Code version when the repo is created.
       # Untested: confirm `claude plugin validate` runs without a login in CI.
       - run: npx -y @anthropic-ai/claude-code plugin validate .
+      # Workflow scripts against mocked agents, and the context hook.
+      - run: node --test --test-timeout=10000 'tests/*.test.mjs'

@@ -6,6 +6,13 @@
 - Name the folder in kebab-case with no `gapkit-` prefix; the `name` in the frontmatter matches the folder. The plugin already namespaces skills, so `skills/review-pr/` is invoked as `/gapkit:review-pr`.
 - Add a row for the skill to the table in `README.md`.
 
+## Shared material and agents
+
+- `shared/` holds material more than one skill or agent needs (routing, gates, blockers, lessons, workspace layout, templates). Write a rule once there and point to it; keep each file to one topic so readers load only what they need.
+- `hooks/` holds the plugin's hooks. They run in every session where gapkit is enabled, so each one exits within a few cheap checks when it has nothing to do, and uses plain POSIX tools (no `jq`, Node or Python, which not every machine has).
+- `agents/` holds subagent role prompts: short, one role each, pointing into `shared/`. The lead passes model and effort per step (`shared/routing.md`), so agent frontmatter carries no `model`.
+- **The `<plugin>` placeholder.** Claude Code substitutes `${CLAUDE_PLUGIN_ROOT}` only in a `SKILL.md` or agent file it loads itself, not in files an agent reads with a tool. So every file refers to plugin paths as `<plugin>/...`, and each `SKILL.md` that needs them starts with a line defining `<plugin>` as `${CLAUDE_PLUGIN_ROOT}`. Workflow scripts and spawned agents get the definition in their prompt.
+
 ## Keep skills portable
 
 - Write the general process into the skill. Repo-specific rules (which doc to follow, which labels mean what) come from the consumer repo's `CLAUDE.md` or `AGENTS.md`, or from a doc those files point to.
@@ -15,11 +22,7 @@
 
 ## Writing to the `.gapkit/` workspace
 
-Skills that produce files write them under `.gapkit/` at the consumer repo's root, which git always ignores.
-
-- One folder per area: `.gapkit/specs/`, `.gapkit/lessons/`, and so on. Reuse an existing area before adding one, and add new areas to the layout in `README.md`.
-- Before the first write, run `git check-ignore -q .gapkit/probe`. If it exits non-zero, run the `setup` skill first.
-- Write nowhere else in the consumer repo unless the user asked for that file.
+Skills that produce files write them under `.gapkit/` at the consumer repo's root, which git always ignores. The layout, the ignore check and what may be written elsewhere are in `shared/workspace.md`; follow it, and add any new area there.
 
 ## Testing locally
 
@@ -32,7 +35,7 @@ Clone the repo and add it as a local marketplace:
 
 A plugin from a local-path marketplace loads from your working files at each session start, so edits take effect in the next session without a version bump.
 
-Run `claude plugin validate .` before opening a PR.
+Run `claude plugin validate .` and `node --test 'tests/*.test.mjs'` before opening a PR. The tests run the workflow scripts in `skills/lead/workflows/` against mocked agents (`tests/harness.mjs`) and the hooks against fixtures; a change to a workflow's control flow gets a test case there. They can't show that a script matches the real Workflow tool, only that its logic does what it claims.
 
 ## Scratch space
 
