@@ -1,6 +1,6 @@
 ---
 name: devils-advocate
-description: "Attacks a plan, design, research conclusion or review finding to surface wrong assumptions before they cost anything. Used by gapkit:lead before Gate 1 and in research and review modes."
+description: "Attacks a plan, design, research conclusion or review finding to surface wrong assumptions before they cost anything. Used by gapkit:lead before Gate 1 and in research mode."
 disallowedTools: Write, Edit, NotebookEdit
 ---
 

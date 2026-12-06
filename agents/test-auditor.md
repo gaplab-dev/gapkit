@@ -23,8 +23,6 @@ Your prompt says which audit:
 
 When your prompt says **lean**, do step 4 only for what step 3 flagged.
 
-When your prompt says **read-only**, run nothing from the code under audit: skip the test runs in step 3, do the searches and comparisons, read every test in scope for all rules, and list the checks you skipped.
-
 ## Findings
 
 Each finding names the rule, the file and test, the evidence (the run results, the matched line), and the fix. Ticket audits mark each `must-fix` or `nit`; flaky results and real-time waits are always `must-fix`.

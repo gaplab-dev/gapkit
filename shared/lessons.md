@@ -4,7 +4,7 @@ Lessons are how runs get better: a mistake, by an agent or a human, turns into a
 
 ## Where
 
-`.gapkit/lessons/<role>.md`, one file per role: `lead`, `architect`, `devils-advocate`, `implementer`, `spec-reviewer`, `code-reviewer`, `test-auditor`, `integrator`, `researcher`, `writer`, `qa-api`, `qa-ui`, `security-audit`. Lessons are personal: `.gapkit/` is gitignored.
+`.gapkit/lessons/<role>.md`, one file per role: `lead`, `architect`, `devils-advocate`, `implementer`, `spec-reviewer`, `code-reviewer`, `test-auditor`, `integrator`, `researcher`, `writer`, `qa-api`, `qa-ui`, `security-audit`, `review-pr`. Lessons are personal: `.gapkit/` is gitignored.
 
 ## When to write one
 

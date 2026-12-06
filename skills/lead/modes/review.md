@@ -1,18 +1,25 @@
 # Review mode
 
-From a PR, branch or diff to verified review findings. Shared rules live in `<plugin>/shared/`.
+From a PR or branch to a posted review. The review itself follows `gapkit:review-pr`, gapkit's single review procedure. This mode adds the lead's routing, gates, run state and lessons. It runs the review in a subagent, so the heavy output (test runs, mutations) stays out of the lead's context. Shared rules live in `<plugin>/shared/`.
 
-1. **Context**: fetch the PR and its linked ticket with the repo's tracker tool. Find what the change was meant to do (ticket, spec, PR description) and the repo's own review rules (`repo-rules.md`).
-2. **Get the code locally** without changing the current checkout's work: fetch the PR head into a local ref (e.g. `gapkit/review-<n>`). Set the diff range to `<base>...<head ref>`.
-3. **Choose reviewers** and route them per `routing.md`:
-   - `code-reviewer`: always.
-   - `spec-reviewer`: when there is a ticket or spec (merged into `code-reviewer` with `--lean`).
-   - `test-auditor`: when tests changed.
-   - `security-audit`: when the diff touches sensitive areas.
-4. **Decide whether the PR's code runs here.** The test-auditor runs the PR's tests and security-audit may start its app. They run with this machine's shell, environment and credentials; a worktree separates files only. Default to **read-only** (`execute: false`) when the PR comes from a fork or its author lacks write access to the repo (check per `<plugin>/shared/untrusted-input.md`). Otherwise propose running it.
-5. **Gate 1**: show the range, what the change should do, the reviewers with their routing, and the cost estimate. When any reviewer would execute the PR's code, say so plainly: "this will run code from the PR on this machine". In read-only mode, list the checks that will be skipped, and offer the opt-in. Short; wait for approval.
-6. **Run** the Workflow tool with `scriptPath: "<plugin>/skills/lead/workflows/review.js"`; the args shape is at the top of the script. `execute` is `true` only when Gate 1 approved running the PR's code; `agentPrefix` per `spawning.md`. Every must-fix finding gets a `devils-advocate` refutation pass.
-7. **Assemble** the findings: confirmed must-fix first, then nits. List refuted findings separately in one line each, so the human can overrule the refutation. In read-only mode, also list the checks the reviewers skipped.
-8. **Gate 2**: spawn a `writer` for the review comment in the repo's review format, and present Gate 2 per `gates.md`. Posting the review is the outgoing action.
+1. **Target**: the PR number or branch, its head SHA, and whether the human wrote it (`<plugin>/skills/review-pr/SKILL.md` step 1 explains why that matters).
+2. **Trust**: decide whether the PR's code may run on this machine, as review-pr step 3 describes (the author's permission, per `untrusted-input.md`, and forks). The subagent can't ask the human, so the decision is made here.
+3. **Gate 1**, short:
+   - the target and head SHA;
+   - either "this will run code from the PR on this machine", or read-only and what that skips;
+   - the reviewer's routing (`routing.md`, the `review-pr` row);
+   - whether a second reader runs: a sensitive area, or a PR too large to read in one sitting (review-pr step 9).
+
+   Wait for approval.
+4. **Run the review.** Spawn one agent per `spawning.md` (`general-purpose`). Its prompt holds:
+   - follow `<plugin>/skills/review-pr/SKILL.md` for the target, at the head SHA;
+   - the human's trust decision from Gate 1, already made ("may run" or "read only");
+   - that it runs as a subagent: do steps 1 to 10 and 12, skip step 9 (the lead runs the second reader) and step 11 (posting is the lead's Gate 2), and report the draft path, the verdict and the SHA;
+   - its lessons file, `.gapkit/lessons/review-pr.md`.
+
+   When a second reader runs, spawn it in the same message: a `code-reviewer` given only the diff range and the PR text, asked for reasons to request changes.
+5. **Fold in the second reader.** Send the review agent (continuing it with SendMessage) the second reader's findings that the draft doesn't already cover. It reproduces each one, adds what holds to the draft, and drops the rest. When the agent can't be continued, check those findings by reading and mark them "read, not run".
+6. **Check the draft** against review-pr's completion rule: a verdict and a SHA, and every finding with its file and line, what was tried and the result. The review worktree must be gone. Challenge weak findings as a peer (`peer.md`); disagreements go to the human with the draft.
+7. **Gate 2** per `gates.md`: the draft as it would be posted, the verdict, and the posting action. Follow review-pr step 11: check the head first, and use `COMMENT` on the human's own PR. Post only on approval.
 
 Return to the lead skill's step 8.

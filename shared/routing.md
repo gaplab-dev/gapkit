@@ -21,6 +21,7 @@ Use aliases, never full model IDs: aliases resolve to the newest version on each
 | `spec-reviewer` | sonnet / high | opus / medium for sensitive or cross-cutting tickets |
 | `code-reviewer` | sonnet / high | opus / medium for sensitive or cross-cutting tickets |
 | `test-auditor` | sonnet / medium | |
+| `review-pr` (review mode) | sonnet / high | opus / medium for a PR in a sensitive area or one that changes a contract |
 | `integrator` | sonnet / medium | |
 | `researcher` | sonnet / medium | opus / medium for questions needing heavy reasoning or a wide sweep |
 | `writer` | sonnet / high | |

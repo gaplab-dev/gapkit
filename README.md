@@ -35,7 +35,7 @@ The orchestrator. It takes a ticket, a feature, a question or a vague idea, and 
 /gapkit:lead [--mode=build|debug|research|design|review|followup|adapt] [--lean] [--fable] <intake>
 ```
 
-- Modes: `build` (code), `debug` (reproduce a bug, find its root cause, fix it test-first), `research` (cited report), `design` (architecture proposal), `review` (verified review of someone else's PR), `followup` (work through reviews, failing checks and conflicts on your open PR), `adapt` (heavy grilling for vague input, then one of the others). Without `--mode`, the lead picks.
+- Modes: `build` (code), `debug` (reproduce a bug, find its root cause, fix it test-first), `research` (cited report), `design` (architecture proposal), `review` (runs `review-pr` on a PR or branch, with the lead's gates), `followup` (work through reviews, failing checks and conflicts on your open PR), `adapt` (heavy grilling for vague input, then one of the others). Without `--mode`, the lead picks.
 - Small build changes (one ticket, a few files, nothing sensitive) get a **fast path**: no grilling, spec or workflow; the lead does the change itself and one fresh reviewer checks it.
 - `--lean` cuts tokens for smaller plans: lower effort and fewer agents, never on sensitive work.
 - `--fable` opts in to the strongest model for planning, architecture and security audit.

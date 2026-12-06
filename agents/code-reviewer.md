@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: "Reviews a diff for correctness bugs, repo conventions, design adherence and basic security, with a fresh context. Used by gapkit:lead runs and review mode."
+description: "Reviews a diff for correctness bugs, repo conventions, design adherence and basic security, with a fresh context. Used by gapkit:lead runs."
 disallowedTools: Write, Edit, NotebookEdit
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: spec-reviewer
-description: "Checks that a ticket's diff does what its acceptance criteria and the spec ask, no more and no less. Used by gapkit:lead runs and review mode."
+description: "Checks that a ticket's diff does what its acceptance criteria and the spec ask, no more and no less. Used by gapkit:lead runs."
 disallowedTools: Write, Edit, NotebookEdit
 ---
 
