@@ -1,6 +1,6 @@
 {
   "name": "gapkit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Portable Claude Code skills the Gaplab team uses to build Gaplab.",
   "author": {
     "name": "Gaplab"
@@ -8,5 +8,10 @@
   "homepage": "https://github.com/gaplab-dev/gapkit",
   "repository": "https://github.com/gaplab-dev/gapkit",
   "license": "MIT",
-  "keywords": ["skills", "workflow", "code-review", "decisions"]
+  "keywords": [
+    "skills",
+    "workflow",
+    "code-review",
+    "decisions"
+  ]
 }
