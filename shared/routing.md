@@ -41,7 +41,7 @@ When a ticket fails (tests stay red, or a review still fails after a fix), move 
 haiku / low  →  sonnet / medium  →  opus / high  →  blocked
 ```
 
-Start on the rung matching the ticket's routed model. One failure on opus / high means the work is genuinely complex: mark the ticket `blocked` (see `blockers.md`), and the lead offers the human three ways forward: more grilling, working through it together, or a wider intake.
+Start on the rung matching the ticket's routed model. One failure on opus / high means the work is genuinely complex: mark the ticket `blocked` (see `blockers.md`), and the lead offers the human three ways forward: more grilling, working through it together, or a wider intake (each defined in `blockers.md`).
 
 ## Fable (opt-in)
 

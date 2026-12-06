@@ -45,3 +45,12 @@ Before adding, check the file for a lesson that already says the same; sharpen t
 ## Review
 
 New lessons appear at Gate 2, one line each. The human can reject any; delete rejected lessons.
+
+## Proposing a lesson to gapkit
+
+Some lessons are about gapkit itself, not the repo: a routing that's too weak for a kind of ticket, a gap in a role file, a QA check that misses a defect class. Those can improve the plugin for everyone.
+
+1. **Pick** the new lessons that would hold in any repo. Lessons about this repo's code or conventions stay local.
+2. **Search first**: look for an open issue in `gaplab-dev/gapkit` saying the same (`gh issue list --repo gaplab-dev/gapkit --label gapkit-lesson --search "<keywords>"`). When one exists, propose a comment on it instead of a new issue.
+3. **Draft** with a `writer`: a title, the rule, and the evidence rewritten so it carries nothing from this repo: no paths, names, IDs, URLs, code or business details.
+4. **Gate 2**: show the full text exactly as it would be posted. Post only when approved, with the label `gapkit-lesson`; if the label can't be applied, post without it and say so.

@@ -20,7 +20,7 @@ Shown after the spec, design, tickets, plan, devil's advocate pass and preflight
 6. **Devil's advocate**: each objection and the lead's response (accepted and changed, or rejected and why).
 7. **Preflight**: baseline test/typecheck/lint result, suite duration, problems the `test-auditor` found in existing tests (reported, not fixed).
 8. **QA plan**: which of `qa-api`, `qa-ui`, `security-audit` will run and why.
-9. **Risky local operations** that need approval (dependency installs, heavy builds, deletes).
+9. **Risky local operations** that need approval (dependency installs, heavy builds, deletes), and the test services started in preflight.
 10. **Cost**: estimated number of agents and how many run on opus (or fable).
 11. **Lean cuts**, when `--lean` is on: each cut, so the human can restore it. Or, for a plan over ~15 agents without `--lean`: a one-line suggestion to switch, with the estimated saving.
 12. **Repo rules used**: the items from `repo-rules.md` and their sources.
@@ -33,8 +33,8 @@ On "changes": revise, then show only what changed. Lean suggestion: one confirma
 
 Shown after the run finishes and blockers are resolved. The message holds:
 
-1. **What was done**: tickets with their final status, the local branch, test and QA results.
-2. **Outgoing actions**, numbered, each with its exact target and content summary: push branch X, open a PR with body Y, comment on ticket Z, create ticket W, post the report to V.
+1. **What was done**: tickets with their final status, the local branch, test and QA results, and the result of catching up with the base branch.
+2. **Outgoing actions**, numbered, each with its exact target and content summary: push branch X, open a PR with body Y (or one PR per layer, when offered), comment on ticket Z, create ticket W, post the report to V, propose lesson L to gapkit (with the full text, see `lessons.md`).
 3. **Assumptions** made during the run (from `assumptions.md`).
 4. **Findings**: suite slowdown over 20% with the slowest tests, QA findings not fixed, anything else the human should know.
 5. **New lessons**, one line each.

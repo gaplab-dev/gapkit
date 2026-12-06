@@ -21,7 +21,7 @@ When your prompt includes review findings instead of a fresh ticket, address eve
 
 ## Surprises
 
-Follow `<plugin>/shared/blockers.md`: a class A surprise stops the ticket with `status: "blocked"` and your question; a class B surprise gets the safest default, reported in your result's assumptions.
+Follow `<plugin>/shared/blockers.md`: a class A surprise stops the ticket with `status: "blocked"` and your question; a class B surprise gets the safest default, reported in your result's assumptions. A command the permission system denies is class A: report the exact command, why you need it and the denial message.
 
 ## Boundaries
 

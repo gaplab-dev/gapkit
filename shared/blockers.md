@@ -28,6 +28,19 @@ After the workflow returns, the lead writes each blocker into its ticket file un
 - A risky local operation that wasn't declared at Gate 1: deleting outside `.gapkit/` and the ticket's own files, global installs, system or config changes outside the repo, heavy builds or load tests, dependency installs.
 - Anything outgoing: push, PR, comment, ticket, message. Those belong to Gate 2, never to a ticket.
 - A conflict between two human-made sources (docs, tickets, comments).
+- A command the permission system denied. Report the exact command, why the ticket needs it, and the denial message. Retrying it or working around it would only hit the same denial.
+
+## Denied commands
+
+When a blocker is a denied command, the lead asks the human whether it may run. On approval, the lead runs the command itself in the main session, where the human sees the permission prompt directly, then starts the ticket again with the command's outcome in its blocker answer.
+
+## After the escalation ladder
+
+A ticket that fails at the top of the ladder (`routing.md`) gets three ways forward, offered to the human together:
+
+- **More grilling**: grill on the ticket's open questions; update the spec and ticket with the answers; run it again.
+- **Work through it together**: the ticket leaves the workflow and runs in the main session with the human. Show the last attempt and its findings, propose a hypothesis for why it fails, let the human choose a direction, then work in small steps and report after each. When it passes its reviews, the integrator merges it and the workflow continues with the remaining tickets.
+- **Wider intake**: gather more context (more sources, researchers, a closer look at the code around the ticket). If what you learn changes the plan, go back to Gate 1 with the change.
 
 ## `assumptions.md` format
 

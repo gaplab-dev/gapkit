@@ -41,6 +41,8 @@ const IMPL = {
         question: { type: 'string' },
         options: { type: 'array', items: { type: 'string' } },
         recommendation: { type: 'string' },
+        deniedCommand: { type: 'string' },
+        denial: { type: 'string' },
       },
     },
     assumptions: { type: 'array', items: { type: 'string' } },
@@ -130,7 +132,7 @@ function implPrompt(id, branch, base, findings) {
   if (A.answers && A.answers[id]) lines.push('', `The human answered this ticket's blocker: ${A.answers[id]}`)
   if (findings && findings.length) {
     lines.push('', 'Fix attempt. Address every item below, then verify and commit again:')
-    findings.forEach((f) => lines.push(`- ${f}`))
+    for (const f of findings) lines.push(`- ${f}`)
   }
   return lines.join('\n')
 }

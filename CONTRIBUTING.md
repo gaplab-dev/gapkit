@@ -9,6 +9,7 @@
 ## Shared material and agents
 
 - `shared/` holds material more than one skill or agent needs (routing, gates, blockers, lessons, workspace layout, templates). Write a rule once there and point to it; keep each file to one topic so readers load only what they need.
+- `hooks/` holds the plugin's hooks. They run in every session where gapkit is enabled, so each one exits within a few cheap checks when it has nothing to do, and uses plain POSIX tools (no `jq`, Node or Python, which not every machine has).
 - `agents/` holds subagent role prompts: short, one role each, pointing into `shared/`. The lead passes model and effort per step (`shared/routing.md`), so agent frontmatter carries no `model`.
 - **The `<plugin>` placeholder.** Claude Code substitutes `${CLAUDE_PLUGIN_ROOT}` only in a `SKILL.md` or agent file it loads itself, not in files an agent reads with a tool. So every file refers to plugin paths as `<plugin>/...`, and each `SKILL.md` that needs them starts with a line defining `<plugin>` as `${CLAUDE_PLUGIN_ROOT}`. Workflow scripts and spawned agents get the definition in their prompt.
 

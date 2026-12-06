@@ -39,6 +39,10 @@ The orchestrator. It takes a ticket, a feature, a question or a vague idea, and 
 - `--lean` cuts tokens for smaller plans: lower effort and fewer agents, never on sensitive work.
 - `--fable` opts in to the strongest model for planning, architecture and security audit.
 
+- `--resume <slug>` picks up a run in a new session from its `state.md`, after a closed session or a deliberate handoff.
+
+The plugin's hook adds a note to an active lead session when its context passes about 150k, 350k and 500k tokens, so the lead hands off before quality drops ([`shared/handoff.md`](shared/handoff.md)). Lessons that would help every gapkit user can be proposed as issues here, labeled `gapkit-lesson`, only with the user's approval and stripped of anything from their repo.
+
 Requires Claude Code's Workflow tool. The lead's rules for models and effort are in [`shared/routing.md`](shared/routing.md), and what each gate shows is in [`shared/gates.md`](shared/gates.md).
 
 ## The `.gapkit/` workspace

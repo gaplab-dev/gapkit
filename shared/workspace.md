@@ -7,12 +7,14 @@
 ```
 .gapkit/
 ├── runs/<slug>/              one folder per lead run
+│   ├── state.md              the handoff: phase, next step, done tickets (see handoff.md)
 │   ├── spec.md
 │   ├── design.md             architect proposal, when used
 │   ├── tickets/NN-<slug>.md  status inside each ticket
 │   ├── plan.md               revised on re-plan
 │   ├── assumptions.md
-│   └── report.md
+│   ├── report.md
+│   └── .context-level        written by the context hook; safe to ignore
 └── lessons/<role>.md         see lessons.md
 ```
 

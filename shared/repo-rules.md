@@ -13,6 +13,8 @@ gapkit skills carry the general process. Everything specific to one repo comes f
 | Item | Default when the repo says nothing |
 |---|---|
 | Test, typecheck and lint commands | The manifest's scripts; if none, ask in the grill |
+| Test prerequisites: services the suite needs and the command that starts them | A compose file or scripts in the repo; if tests fail on a missing service, ask in the grill |
+| Default (base) branch | `git symbolic-ref refs/remotes/origin/HEAD`, else the current branch |
 | How to start the app locally (for `qa-ui`, `qa-api`) | Ask in the grill when QA needs it |
 | Issue tracker and how to reach it | `gh` when the remote is GitHub and `gh` is authenticated; otherwise look for a Linear or Jira MCP server; otherwise none, and tickets stay local |
 | Extra sensitive areas | Only the defaults in `routing.md` |
