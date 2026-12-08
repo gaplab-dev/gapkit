@@ -6,7 +6,7 @@ export const meta = {
     { title: 'Implement', detail: 'test-first, one worktree per attempt' },
     { title: 'Review', detail: 'spec review, code review, test audit' },
     { title: 'Integrate', detail: 'merge in dependency order, full suite' },
-    { title: 'QA', detail: 'qa-api, qa-ui, security-audit as planned' },
+    { title: 'QA', detail: 'qa-api, qa-ui, security-audit as planned, once no ticket is pending' },
   ],
 }
 
@@ -329,8 +329,18 @@ for (const id of Object.keys(A.tickets)) {
 }
 
 const merged = Object.values(results).filter((r) => r.status === 'done')
+// QA waits until no ticket is pending: a pass over a partial integration branch has to be run again
+// once the pending tickets merge, so it would only double QA's cost. A ticket the human drops leaves
+// the plan's tickets, so it doesn't hold QA back.
+const pending = Object.values(results).filter((r) => r.status !== 'done')
+  .map((r) => ({ id: r.id, status: r.status }))
+  .sort((a, b) => a.id.localeCompare(b.id))
+const qaPlanned = Boolean(A.qa && A.qa.length)
+const qaNotRun = qaPlanned && pending.length
+  ? { reason: `tickets not done: ${pending.map((t) => `${t.id} (${t.status})`).join(', ')}`, tickets: pending }
+  : null
 const qa = []
-if (merged.length && A.qa && A.qa.length) {
+if (merged.length && qaPlanned && !qaNotRun) {
   // Sequential on purpose: QA starts the app and would collide on ports.
   for (const q of A.qa) {
     const p = [
@@ -355,6 +365,7 @@ return {
   failed: all.filter((r) => r.status === 'failed').map((r) => ({ id: r.id, reason: r.reason, branch: r.branch, attempt: r.attempt, route: r.route })),
   skipped: all.filter((r) => r.status === 'skipped').map((r) => ({ id: r.id, reason: r.reason })),
   qa,
+  qaNotRun,
   suite: lastSuite ? { seconds: lastSuite.suiteSeconds, slowdownPercent: lastSuite.slowdownPercent, slowestTests: lastSuite.slowestTests } : null,
   assumptions: all.flatMap((r) => (r.impl && r.impl.assumptions) || []),
   lessonCandidates: all.flatMap((r) => (r.impl && r.impl.lessonCandidates) || [])

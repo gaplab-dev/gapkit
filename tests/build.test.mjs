@@ -209,6 +209,40 @@ test('a QA agent that throws leaves the merged tickets in the result', async () 
   assert.equal(result.qa[0].result, null)
 })
 
+const qaPlan = [{ kind: 'qa-api', model: 'sonnet', effort: 'medium' }, { kind: 'security-audit', model: 'opus', effort: 'high' }]
+const qaPass = { 'qa-api': () => ({ pass: true, findings: [] }), 'security-audit': () => ({ pass: true, findings: [] }) }
+
+test('QA waits while any ticket is blocked, failed or skipped, and says which', async () => {
+  const { result, calls } = await run(SCRIPT, plan({
+    layers: [['01', '02', '04'], ['03']],
+    tickets: { '01': {}, '02': {}, '03': { dependsOn: ['02'] }, '04': {} },
+    qa: qaPlan,
+  }), responder({
+    ...qaPass,
+    'implement 02': (p) => ({ status: 'blocked', branch: branchOf(p), summary: 'q', blocker: { question: 'which?' } }),
+    'code review 04': () => null,
+  }))
+  assert.equal(labels(calls, 'qa-api').length + labels(calls, 'security-audit').length, 0)
+  assert.deepEqual(result.qa, [])
+  assert.deepEqual(result.qaNotRun.tickets, [
+    { id: '02', status: 'blocked' }, { id: '03', status: 'skipped' }, { id: '04', status: 'failed' },
+  ])
+  assert.match(result.qaNotRun.reason, /02 \(blocked\), 03 \(skipped\), 04 \(failed\)/)
+})
+
+test('QA runs at the end of the run that finishes the last pending ticket', async () => {
+  const { result, calls } = await run(SCRIPT, plan({
+    layers: [['01', '02']],
+    tickets: { '01': {}, '02': {} },
+    done: { '01': { branch: 'gapkit/s-01-a1' } },
+    resume: { '02': { branch: 'gapkit/s-02-a1', attempt: 1, route: route('sonnet', 'medium') } },
+    qa: qaPlan,
+  }), responder(qaPass))
+  assert.equal(labels(calls, 'qa-api').length, 1)
+  assert.equal(labels(calls, 'security-audit').length, 1)
+  assert.equal(result.qaNotRun, null)
+})
+
 test('an incomplete resume entry starts the ticket fresh instead of crashing', async () => {
   const { result, calls, logs } = await run(SCRIPT, plan({ resume: { '01': { reason: 'ticket run died' } } }), responder())
   assert.match(labels(calls, 'implement')[0].prompt, /Create branch gapkit\/s-01-a1 from gapkit\/s\./)
