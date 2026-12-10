@@ -59,6 +59,6 @@ The base branch may have moved during the run. On the integration branch, `git f
 2. Spawn a `writer` for each outgoing text: the PR body (or bodies), ticket comments, new tickets.
 3. **Lessons for gapkit**: for each new lesson that would help any gapkit user, not just this repo, prepare an upstream proposal as `lessons.md` describes.
 4. Present Gate 2 as `gates.md` describes. Include, as an action of its own, cleaning up the run's attempt branches and worktrees (`git worktree list`, `git branch --list 'gapkit/<slug>-*'`).
-5. Run only the approved actions, with the repo's tracker tool and git. Push under the repo's branch naming convention when it has one.
+5. Run only the approved actions, one command or tool call each, with the repo's tracker tool and git; gapkit's gate hook asks the human to confirm each one. Push under the repo's branch naming convention when it has one.
 
 Return to the lead skill's step 8.

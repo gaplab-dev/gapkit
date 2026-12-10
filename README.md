@@ -42,7 +42,7 @@ The orchestrator. It takes a ticket, a feature, a question or a vague idea, and 
 
 - `--resume <slug>` picks up a run in a new session from its `state.md`, after a closed session or a deliberate handoff.
 
-The plugin's hook adds a note to an active lead session when its context passes about 150k, 350k and 500k tokens, so the lead hands off before quality drops ([`shared/handoff.md`](shared/handoff.md)). Lessons that would help every gapkit user can be proposed as issues here, labeled `gapkit-lesson`, only with the user's approval and stripped of anything from their repo.
+The plugin has two hooks for lead runs. One holds outgoing actions for Gate 2: while a run is active or has a PR open, subagents are denied pushes, PR and issue writes, `gh api` writes and MCP tools that send or post, and the lead's own outgoing actions ask you to confirm each one ([`shared/gates.md`](shared/gates.md)). The other adds a note when the lead session's context passes about 150k, 350k and 500k tokens, so the lead hands off before quality drops ([`shared/handoff.md`](shared/handoff.md)). Lessons that would help every gapkit user can be proposed as issues here, labeled `gapkit-lesson`, only with the user's approval and stripped of anything from their repo.
 
 A run that opens a PR stays open until the PR is merged or closed. When the PR gets feedback, tell Claude ("PR 42 got a review"): `pr-followup` triages each item, fixes or answers it with your approval, and turns reviewer findings the run's own reviewers missed into lessons.
 
