@@ -42,20 +42,30 @@ function add(text) {
 }
 function end_word() {
   if (!started[level]) return
-  if (redirect[level] ~ /^<<-?$/) {
+  if (redirect[level] ~ /^<<-?'?$/) {
     delimiter[++heredocs] = word[level]
-    tabs[heredocs] = redirect[level] == "<<-"
-    # The text of `git commit -m "$(cat <<EOF`, which no shell runs.
-    data[heredocs] = level && quote[level - 1] == "\"" && words[level, 1] == "cat"
+    tabs[heredocs] = redirect[level] ~ /-/
+    literal[heredocs] = redirect[level] ~ /'/
+    owner[heredocs] = level
   } else if (redirect[level] == "") words[level, ++count[level]] = word[level]
   word[level] = started[level] = redirect[level] = ""
 }
-function end_command(  w, k) {
+function end_command(piped,  w, k) {
   end_word()
   for (k = 1; k <= count[level]; k++) w[k] = words[level, k]
   classify(w, count[level])
+  # A heredoc is only text when its delimiter is quoted, a plain cat or tee reads
+  # it, and the output reaches no other program, except as a quoted string.
+  for (k = heredocs; k > 0 && owner[k] == level; k--) {
+    data[k] = literal[k] && w[1] ~ /^(cat|tee)$/ && !piped && !feeds[level] && (!level || quote[level - 1] == "\"")
+    if (data[k]) any_data = 1
+    owner[k] = -1
+  }
+  # A block or function that holds one can be piped as a whole, also later on.
+  if (any_data && w[1] ~ /^(\}|done|fi|esac)$/) in_block = 1
+  if (in_block && (piped || feeds[level])) block_piped = 1
   count[level] = 0
-  redirect[level] = ""
+  redirect[level] = feeds[level] = ""
 }
 function scan(line,  n, i, c, q, window, following) {
   n = length(line)
@@ -93,15 +103,25 @@ function scan(line,  n, i, c, q, window, following) {
       end_word()
       match(substr(line, i, 4), /^(<<-|[<>&|]+)/)
       redirect[level] = substr(line, i, RLENGTH)
+      # Marks a quoted delimiter, as in <<'EOF'.
+      if (substr(line, i, 20) ~ /^<<-?[ \t]*["']/) redirect[level] = redirect[level] "'"
       i += RLENGTH - 1
       # `<<` is a shift in $((...)), and no heredoc in PowerShell.
       if (powershell || closes[level] == "))") redirect[level] = ">"
     }
-    else if (c == "(") open_level(substr(line, i - 1, 1) == "(" ? "))" : ")", powershell || started[level] || redirect[level] != "")
+    else if (c == "(") {
+      if (redirect[level] != "") feeds[level] = 1
+      open_level(substr(line, i - 1, 1) == "(" ? "))" : ")", powershell || started[level] || redirect[level] != "")
+    }
     else if (c == ")" && closes[level] ~ /\)/) close_level()
-    else if (c ~ /[;&|)]/) end_command()
-    else if (powershell && ((c == "{" && !started[level]) || (c == "}" && !index(word[level], "{")))) end_command()
-    else if (c == "{" && !started[level] && following ~ /^[ \t]?$/) end_command()
+    else if (c ~ /[;&|)]/) end_command(c == "|" && following != "|" && substr(line, i - 1, 1) != "|")
+    # Braces around a single word, as in {owner} and stash@{0}, are part of it.
+    else if (c == "{" && match(substr(line, i, 100), /^\{[^ \t{};&|()"'`\\]*\}/)) {
+      add(substr(line, i, RLENGTH))
+      i += RLENGTH - 1
+    }
+    else if (c == "{" && (following ~ /^[ \t]?$/ || (powershell && word[level] !~ /\$$/))) end_command()
+    else if (c == "}" && powershell && !index(word[level], "{")) end_command()
     else add(c)
   }
   if (quote[level] == "") end_command()
@@ -219,7 +239,7 @@ END {
     }
   }
   end_command()
-  if (level || quote[0] != "" || read <= heredocs || here_string != "")
+  if (level || quote[0] != "" || read <= heredocs || here_string != "" || block_piped)
     for (k = 1; k <= NR; k++) {
       gsub(/["']/, "", line[k])
       classify_pieces(line[k])

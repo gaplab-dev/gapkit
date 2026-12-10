@@ -169,6 +169,65 @@ test('outgoing commands inside command substitutions are held', async () => {
   ])
 })
 
+test('a brace block holds its commands with or without a space before the brace', async () => {
+  await assertDenied([
+    'f(){ git push; }; f',
+    'function f(){ git push origin HEAD; }',
+    'f(){\n  git push\n}\nf',
+    'gh api repos/{owner}/{repo}/issues -f title=hi',
+    'git -C ${dir} push origin {a,b}',
+  ])
+  await assertPasses([
+    'f(){ git status; }; f',
+    'git show stash@{0} HEAD@{1} {push,b}.txt',
+  ])
+  await assertDenied([
+    'if ($?){ git push }',
+    'if ($LASTEXITCODE -eq 0){git push}',
+    'try{ git push }catch{}',
+    'if ($a) { x }else{ git push }',
+    'foreach($r in $x){ git push $r }',
+    '1..3 | ForEach-Object{ git push }',
+    '%{ git push }',
+    'gh api repos/{owner}/{repo}/issues -f title=hi',
+    'git -C ${dir} push',
+    'git -C ${env:ProgramFiles(x86)} push',
+    '$h = @{a=1}; git push',
+  ], 'PowerShell')
+  await assertPasses([
+    'if ($?){ git status }',
+    'git show stash@{0} HEAD@{1}',
+    '$h = @{a=1; push=2}',
+  ], 'PowerShell')
+})
+
+test('a heredoc body is text only when a plain cat or tee reads it and nothing else does', async () => {
+  const body = 'Run `gh auth login` first.\nThe gate (gh included) holds.\ngit push\nEOF\n'
+  await assertPasses([
+    `cat > n.md <<'EOF'\n${body}`,
+    `cat <<"EOF" > n.md && git status | head\n${body}`,
+    `tee n.md <<'EOF'\n${body}`,
+    `cat > n.md <<'EOF' || true\n${body}`,
+    `git commit -m "$(cat <<'EOF'\n${body})"`,
+  ])
+  await assertDenied([
+    `cat > n.md <<EOF\n${body}`,
+    `cat <<EOF <<'EOF'\n$(git push)\nEOF\nEOF`,
+    `bash <<'EOF'\n${body}`,
+    `cat <<'EOF' | bash\n${body}`,
+    `cat <<'EOF' |\n${body}bash`,
+    `cat <<'EOF' \\\n | bash\n${body}`,
+    `OUT="$(cat <<EOF | bash\n${body})"`,
+    `OUT="$(cat <<'EOF' | bash\n${body})"`,
+    `tee >(bash) <<'EOF'\n${body}`,
+    `cat <<'EOF' > >(bash)\n${body}`,
+    `bash <(cat <<'EOF'\n${body})`,
+    `{ cat <<'EOF'\n${body}} | bash`,
+    `for i in 1; do\ncat <<'EOF'\n${body}done | bash`,
+    `f(){\ncat <<'EOF'\n${body}}\nf | bash`,
+  ])
+})
+
 test('git and gh are found by path, as .exe, and behind wrappers and shell keywords', async () => {
   await assertDenied([
     'git.exe push origin HEAD',
