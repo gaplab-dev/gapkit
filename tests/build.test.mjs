@@ -74,6 +74,7 @@ test('a blocked ticket resumes on a new attempt from its blocked branch, on the 
   const first = await run(SCRIPT, plan(), responder({
     implement: (p) => ({ status: 'blocked', branch: branchOf(p), summary: 'q', blocker: { question: 'which?' } }),
   }))
+  assert.equal(first.result.qaNotRun, null)
   const b = first.result.blocked[0]
   assert.deepEqual([b.branch, b.attempt, b.route], ['gapkit/s-01-a1', 1, route('sonnet', 'medium')])
 
@@ -207,6 +208,97 @@ test('a QA agent that throws leaves the merged tickets in the result', async () 
   }))
   assert.equal(result.tickets[0].status, 'done')
   assert.equal(result.qa[0].result, null)
+})
+
+const qaPlan = [{ kind: 'qa-api', model: 'sonnet', effort: 'medium' }, { kind: 'security-audit', model: 'opus', effort: 'high' }]
+const qaPass = { 'qa-api': () => ({ pass: true, findings: [] }), 'security-audit': () => ({ pass: true, findings: [] }) }
+
+test('QA waits while any ticket is blocked, failed or skipped, and says which', async () => {
+  const { result, calls } = await run(SCRIPT, plan({
+    layers: [['01', '02', '04'], ['03']],
+    tickets: { '01': {}, '02': {}, '03': { dependsOn: ['02'] }, '04': {} },
+    qa: qaPlan,
+  }), responder({
+    ...qaPass,
+    'implement 02': (p) => ({ status: 'blocked', branch: branchOf(p), summary: 'q', blocker: { question: 'which?' } }),
+    'code review 04': () => null,
+  }))
+  assert.equal(labels(calls, 'qa-api').length + labels(calls, 'security-audit').length, 0)
+  assert.deepEqual(result.qa, [])
+  assert.deepEqual(result.qaNotRun.tickets, [
+    { id: '02', status: 'blocked' }, { id: '03', status: 'skipped' }, { id: '04', status: 'failed' },
+  ])
+  assert.match(result.qaNotRun.reason, /02 \(blocked\), 03 \(skipped\), 04 \(failed\)/)
+})
+
+test('QA runs at the end of the run that finishes the last pending ticket', async () => {
+  const { result, calls } = await run(SCRIPT, plan({
+    layers: [['01', '02']],
+    tickets: { '01': {}, '02': {} },
+    done: { '01': { branch: 'gapkit/s-01-a1' } },
+    resume: { '02': { branch: 'gapkit/s-02-a1', attempt: 1, route: route('sonnet', 'medium') } },
+    qa: qaPlan,
+  }), responder(qaPass))
+  assert.equal(labels(calls, 'qa-api').length, 1)
+  assert.equal(labels(calls, 'security-audit').length, 1)
+  assert.equal(result.qaNotRun, null)
+})
+
+test('QA runs when every ticket in the plan is already done and nothing is left to implement', async () => {
+  const { result, calls } = await run(SCRIPT, plan({
+    layers: [['01', '03']],
+    tickets: { '01': {}, '03': {} },
+    done: { '01': { branch: 'gapkit/s-01-a1' }, '03': { branch: 'gapkit/s-03-a1' } },
+    qa: qaPlan,
+  }), responder(qaPass))
+  assert.equal(labels(calls, 'implement').length, 0)
+  assert.equal(labels(calls, 'qa-api').length, 1)
+  assert.equal(labels(calls, 'security-audit').length, 1)
+  assert.equal(result.qaNotRun, null)
+})
+
+test('a ticket depending on a dropped ticket fails with a reason and holds QA, without running an agent', async () => {
+  const { result, calls } = await run(SCRIPT, plan({
+    layers: [['03']],
+    tickets: { '03': { dependsOn: ['02'] } },
+    done: { '01': { branch: 'gapkit/s-01-a1' } },
+    qa: qaPlan,
+  }), responder(qaPass))
+  const t3 = result.tickets.find((t) => t.id === '03')
+  assert.equal(t3.status, 'failed')
+  assert.equal(t3.reason, 'depends on 02, which is not in the plan')
+  assert.deepEqual(result.failed.map((f) => f.id), ['03'])
+  assert.equal(calls.length, 0)
+  assert.deepEqual(result.qaNotRun.tickets, [{ id: '03', status: 'failed' }])
+})
+
+test('several missing dependencies are listed readably, and a dependent of the failed ticket is skipped', async () => {
+  const { result } = await run(SCRIPT, plan({
+    layers: [['03'], ['04']],
+    tickets: { '03': { dependsOn: ['02', '05', '06'] }, '04': { dependsOn: ['03'] } },
+  }), responder())
+  assert.equal(result.tickets.find((t) => t.id === '03').reason, 'depends on 02, 05 and 06, which are not in the plan')
+  assert.equal(result.tickets.find((t) => t.id === '04').status, 'skipped')
+})
+
+test('a planned dependency that has not run is waited on, not reported as missing from the plan', async () => {
+  const { result } = await run(SCRIPT, plan({
+    layers: [['01']], tickets: { '01': { dependsOn: ['02'] }, '02': {} },
+  }), responder())
+  assert.equal(result.tickets.find((t) => t.id === '01').status, 'skipped')
+})
+
+test('once the plan drops the dependency, the ticket runs and QA follows', async () => {
+  const { result, calls } = await run(SCRIPT, plan({
+    layers: [['03']],
+    tickets: { '03': {} },
+    done: { '01': { branch: 'gapkit/s-01-a1' } },
+    qa: qaPlan,
+  }), responder(qaPass))
+  assert.equal(labels(calls, 'implement').length, 1)
+  assert.equal(result.tickets.find((t) => t.id === '03').status, 'done')
+  assert.equal(labels(calls, 'qa-api').length, 1)
+  assert.equal(result.qaNotRun, null)
 })
 
 test('an incomplete resume entry starts the ticket fresh instead of crashing', async () => {

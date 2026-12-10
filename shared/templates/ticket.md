@@ -1,6 +1,6 @@
 # NN: <ticket title>
 
-Status: <todo | in-progress | done | blocked | failed>
+Status: <todo | in-progress | done | blocked | failed | dropped>
 Depends on: <NN, NN | none>
 Sensitive: <yes (why) | no>
 Agent: implementer, <model> / <effort>

@@ -15,7 +15,7 @@ Branch: gapkit/<slug>
 
 ## Tests and QA
 
-<Baseline vs final suite result and duration; each QA run and its findings.>
+<Baseline vs final suite result and duration; each QA run and its findings, or why QA didn't run.>
 
 ## Assumptions
 
