@@ -58,7 +58,7 @@ The hook finds the run by `Session:` in `state.md`. A subagent whose session doe
 
 It is a guardrail against mistakes, not a sandbox, and the rule above still holds where the hook can't see:
 
-- It reads command substitutions such as `url="$(gh pr create ...)"`, but not text handed to another program as a string: `bash -c "git push"` gets past it, and so do a script or git alias that pushes and a GraphQL mutation read from a file.
-- It errs towards holding: a heredoc line that starts with an outgoing command is held, since a shell may run it, and so is a command the hook can't parse when any part of it looks outgoing.
+- It reads command substitutions such as `url="$(gh pr create ...)"`, but not what another program runs: a command handed to a program the hook doesn't know (`bash -c "git push"`, `git submodule foreach git push`, `Invoke-Expression`), a script or git alias that pushes, or a GraphQL mutation read from a file.
+- It errs towards holding. A command it can't parse is held when any part of it looks outgoing. So is a heredoc with an outgoing command anywhere in its body, in backticks or after a separator included, because a shell may run it. Only a body with a quoted delimiter that a plain `cat` or `tee` reads, with nothing piped from it, counts as text: `cat > notes.md <<'EOF'`.
 - A subagent with a shell can edit the run's `state.md` and disarm it, so it is no protection against an injected instruction that targets the hook itself.
 - On Windows it needs Git Bash. Without it the hook can't run, and `"onFailure": "continue"` in `hooks.json` lets every call through, so nothing is held. `onFailure` needs Claude Code v2.1.295 or later.
