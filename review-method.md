@@ -58,9 +58,10 @@ separate task session that does the review work. Fill the `<...>` placeholders w
    - Blocking / Important: a central claim of the PR is false or not pinned by any test.
    - Nit / optional: a gap on a defensive or side path, wording, style.
    - Match the weights your team lead and other reviewers already use; read a few of their past reviews once.
-10. **Draft review body** in the project's review language (English, per `CONTRIBUTING.md`), with a heading that names the commit
-    reviewed. Write roles, not people's names. No links to private chat. Write a line number as "file.ts line 12".
-    First line of the draft: the event (APPROVE / COMMENT / REQUEST_CHANGES).
+10. **Draft review body** in the project's review language (English, per `CONTRIBUTING.md`), with a heading that
+    names the commit reviewed. Write roles, not people's names. No links to private chat. Write a line number as
+    `file.ts:12`, as the `review-pr` format does. First line of the draft: the event (APPROVE / COMMENT /
+    REQUEST_CHANGES).
 
 ### Output file sections
 
@@ -100,6 +101,9 @@ recommendation wrong) / Effect of yes / Reply (the exact words to answer with, f
 ## 7. Rules that hold throughout
 
 - Work in your own copy; never fetch, check out or change anything in the user's working copy.
+  - This replaces the fetch in `review-pr` step 3: make a fresh clone in `.gapkit/review-pr/<PR>/tree`, then fetch
+    and check out the PR head inside that clone. Put the clone outside the repo instead when the test runner would
+    also collect its tests, as step 3 describes.
 - Never print a line of an `.env*` or other secrets file. Setting names come from the code. If a secret value reaches
   the session anyway, say so in the report and copy it nowhere.
 - No sub-agents unless the brief says so. Long outputs go to a log file; read tails or greps.
@@ -119,6 +123,7 @@ First line of your report: `REV <PR>: DONE | BLOCKED, <one line>`
 
 - Member review. Time box 25 minutes. CI is green → no local end-to-end run, except one targeted case to prove a
   finding. Append a one-line progress note with the time to `.gapkit/review-pr/<PR>/progress.md` at each step.
+- Sub-agents: <none | one second reader, per `review-pr` step 9>.
 
 ## Goal
 <who the reviewer is and why (rota), the PR, the head commit to review, what is already approved by whom>
