@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile, execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,9 +29,9 @@ const invocation = (input, env) => [
 ]
 const parse = (out) => (out === '' ? null : JSON.parse(out).hookSpecificOutput)
 
-function hook(input, extraEnv) {
+function hook(input, extraEnv, script = HOOK) {
   const [json, env] = invocation(input, extraEnv)
-  return parse(execFileSync('bash', [HOOK], { input: json, env }).toString())
+  return parse(execFileSync('bash', [script], { input: json, env, timeout: 5000 }).toString())
 }
 
 const subagent = { session_id: 'sess', agent_id: 'a1', agent_type: 'gapkit:implementer' }
@@ -116,6 +116,26 @@ test('a quoted word still counts, whole quoted strings do not', async () => {
     "git log --format='%h|%s' --grep push",
     'grep -rn push\\|gh src',
   ])
+})
+
+test('a word split by quotes, escapes or a line continuation still counts', async () => {
+  await assertDenied([
+    "git pu''sh origin HEAD",
+    'git pu\\sh',
+    'git p"us"h',
+    'git p\\\nu\\\n\\\nsh',
+    "g''h pr create",
+    '"g"h pr create',
+    "git send-pa''ck origin HEAD",
+    'git send-\\\npack origin HEAD',
+  ])
+  await assertDenied(['git pu`sh', 'git send`-pack origin'], 'PowerShell')
+})
+
+test('a long command is checked in time, whatever it repeats', () => {
+  const repo = fixture()
+  for (const text of [`it's a "line" with \\ and more words\n`, "p'u's'", "'", '\n', '* '])
+    assert.equal(bash(repo, `p${text.repeat(5000)}`), null, text)
 })
 
 test('an apostrophe in a heredoc or a comment does not hide the next command', async () => {
@@ -261,6 +281,8 @@ test('git and gh are found by path, as .exe, and behind wrappers and shell keywo
     'git --git-dir=/a\\ b/.git push',
     'git "${OPTS[@]}" push',
     'git lfs push origin main',
+    'git send-pack origin HEAD',
+    "bash <<'EOF'\ngit send-pack origin HEAD\nEOF",
     'sudo -E -u bob git push',
     'gtimeout 60 git push',
     'eval git push',
@@ -300,6 +322,8 @@ test('gh passes only its read and local subcommands', async () => {
     'gh project item-add 1 --owner o --url u',
     'gh some-extension view',
     'gh some-alias',
+    // Local, but it changes the account every other session posts as.
+    'gh auth switch --user u',
   ])
   await assertDenied([
     // A value that looks like a read subcommand, or like a help flag.
@@ -315,6 +339,7 @@ test('gh passes only its read and local subcommands', async () => {
     'gh run view 1 --log-failed',
     'gh run watch 1',
     'gh auth status',
+    'GH_TOKEN=$(gh auth token --user u) gh pr view 3',
     'gh search issues x',
     'gh issue list --repo o/r --label lesson --search "gate hook"',
     'gh status',
@@ -381,17 +406,31 @@ test('a call that cannot be outgoing starts no process besides the one that read
   const bin = mkdtempSync(join(tmpdir(), 'gapkit-gate-bin-'))
   const log = join(bin, 'log')
   const path = process.env.PATH
+  // As bash spells it: on Windows the stubs can't search Node's `C:\...;...`.
+  const realPath = execFileSync('bash', ['-c', 'printf %s "$PATH"']).toString()
   for (const tool of ['cat', 'git', 'sed', 'awk', 'grep', 'tr', 'cut', 'head', 'dirname', 'basename'])
     writeFileSync(join(bin, tool), `#!/bin/sh\necho ${tool} >> "$STUB_LOG"\nPATH=$REAL_PATH exec ${tool} "$@"\n`, { mode: 0o755 })
   const started = (tool_name, command) => {
     writeFileSync(log, '')
     hook({ ...subagent, cwd: repo, tool_name, tool_input: { command } },
-      { PATH: `${bin}${delimiter}${path}`, REAL_PATH: path, STUB_LOG: log })
+      { PATH: `${bin}${delimiter}${path}`, REAL_PATH: realPath, STUB_LOG: log })
     return readFileSync(log, 'utf8').split('\n').filter(Boolean)
   }
   for (const tool of ['Read', 'Bash', 'PowerShell'])
-    assert.deepEqual(started(tool, 'npm test').filter((name) => name !== 'cat'), [], tool)
+    assert.deepEqual(started(tool, 'npm test'), ['cat'], tool)
   assert.ok(started('Bash', 'git push').includes('git'))
+})
+
+test('the hook finds its scanner when its own path ends in a backslash separator', () => {
+  const root = mkdtempSync(join(tmpdir(), 'gapkit-gate-hooks-'))
+  mkdirSync(join(root, 'hooks'))
+  copyFileSync(fileURLToPath(new URL('../hooks/first-outgoing.awk', import.meta.url)), join(root, 'hooks', 'first-outgoing.awk'))
+  // Outside Windows this is a file named `hooks\gate-check.sh` next to the folder.
+  const script = `${root}/hooks\\gate-check.sh`
+  copyFileSync(HOOK, script)
+  const input = (command) => ({ ...subagent, cwd: fixture(), tool_name: 'Bash', tool_input: { command } })
+  assert.equal(hook(input('gh pr view 3'), {}, script), null)
+  assert.match(hook(input('git push'), {}, script).permissionDecisionReason, /\(git push\)/)
 })
 
 test('a command is held when the check itself fails', () => {

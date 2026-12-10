@@ -11,7 +11,7 @@ BEGIN {
   escape = powershell ? "`" : "\\"
   gh_groups = " browse co completion help search status version "
   gh_reads = " attestation:download attestation:trusted-root attestation:verify" \
-    " alias:list auth:status cache:list codespace:list codespace:logs codespace:view" \
+    " alias:list auth:status auth:token cache:list codespace:list codespace:logs codespace:view" \
     " config:get config:list extension:list extension:search" \
     " gist:clone gist:list gist:view gpg-key:list issue:list issue:status issue:view" \
     " label:list org:list pr:checkout pr:checks pr:diff pr:list pr:status pr:view" \
@@ -130,7 +130,7 @@ function scan(line,  n, i, c, q, window, following) {
 # For heredoc bodies, which a shell may run, and text that does not parse: every
 # piece between separators counts.
 function classify_pieces(text,  n, k, piece, w, words_in_piece) {
-  if (tolower(text) !~ /push|gh/) return
+  if (tolower(text) !~ /push|gh|send-pack/) return
   n = split(text, piece, /[;&|()`]/)
   for (k = 1; k <= n; k++) {
     words_in_piece = split(piece[k], w)
@@ -174,7 +174,7 @@ function classify(w, n,  i, j, group, verb, unknown_flag, wrapped, endpoint, met
     for (j = i + 1; j <= n && w[j] ~ /^(-|\$|\.\.\.)/; j++)
       if (w[j] ~ /^(-C|-c|--git-dir|--work-tree|--namespace|--config-env|--attr-source)$/) j++
     if (w[j] ~ /^(subtree|lfs)$/) while (j < n && w[j] != "push") j++
-    if (w[j] == "push") hold(w, n, i)
+    if (w[j] ~ /^(push|send-pack)$/) hold(w, n, i)
     return
   }
   if (program(w[i]) != "gh") return

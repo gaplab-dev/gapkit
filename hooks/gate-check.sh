@@ -12,7 +12,8 @@
 # that push get past it.
 set -u
 unset CDPATH
-case "$0" in /*|?:*) hooks=${0%/*} ;; *) hooks=$PWD/${0%/*} ;; esac
+# On Windows the path can be written with backslashes only.
+case "$0" in [/\\]*|?:*) hooks=${0%[/\\]*} ;; *) hooks=$PWD/${0%[/\\]*} ;; esac
 
 input=$(cat)
 
@@ -25,11 +26,27 @@ after_key() {
   rest=${input:$(( ${#before} + ${#key} ))}
 }
 
+# Sets $squeezed to $rest without what can split a word, as in `git pu''sh`:
+# quotes, escapes, and the n of a JSON `\n` after a line continuation. That
+# takes every n, so a pattern for $squeezed is written without any. Word
+# splitting does it in linear time; on bash 3.2, ${rest//[...]/} takes over 20
+# seconds for a long command, and extglob patterns hang on long runs of quotes.
+squeeze() {
+  local IFS="\\'\"\`n"
+  set -f
+  set -- $rest
+  set +f
+  IFS=
+  squeezed="$*"
+}
+
 after_key tool_name; tool=${rest%%\"*}
 case "$tool" in
   Bash|PowerShell)
     after_key command
-    case "$rest" in *push*|*[Gg][Hh]*) command=$rest ;; *) exit 0 ;; esac ;;
+    squeeze
+    # push, gh and send-pack
+    case "$squeezed" in *push*|*[Gg][Hh]*|*sed-pack*) command=$rest ;; *) exit 0 ;; esac ;;
   mcp__*) ;;
   *) exit 0 ;;
 esac
