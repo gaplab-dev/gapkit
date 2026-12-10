@@ -118,6 +118,57 @@ test('a quoted word still counts, whole quoted strings do not', async () => {
   ])
 })
 
+test('an apostrophe in a heredoc or a comment does not hide the next command', async () => {
+  const after = (body, next) => `cat > b.md <<'EOF'\n${body}\nEOF\n${next}`
+  const create = "gh pr create --title 'fix: gate limits' --body-file b.md"
+  await assertDenied([
+    after("It doesn't (and can't) hold.", create),
+    after("It doesn't hold (it can't).", create),
+    after("Fixes `gates.md`'s limits.", create),
+    after("The agents' runs stay held.", create),
+    after("**Doesn't** hold", create),
+    after("It doesn't (and can't) hold.", "git push origin HEAD && gh pr create --title 'fix: x' --body-file b.md"),
+    "cat <<-EOF >b.md\n\tthe agents' (runs)\n\tEOF\ngit push origin 'a b'",
+    "echo $((1 << 2))\n# the agents' branch\ngit push origin 'main'",
+    "# the agents' branch\ngit push\n# the runs' end",
+    "printf $'it\\'s' && git push && echo it\\'s",
+    'bash <<EOF\ngit push\nEOF',
+  ])
+  await assertPasses([
+    after("It doesn't (and can't) hold.", "git status && echo 'all done'"),
+    "cat <<-EOF >b.md\n\tit's\n\tEOF\necho 'later; git push'",
+    "echo $((1 << 2))\necho 'later; git push'",
+    "git commit -m \"$(cat <<'EOF'\nfix: hold \"x\"\n\ngit push isn't run\n`gh pr create` is held\nEOF\n)\"",
+  ])
+})
+
+test('a command that cannot be parsed is held when any part of it looks outgoing', async () => {
+  await assertDenied([
+    "echo 'unclosed; git \"push\" origin",
+    'echo "unclosed\ngh pr create --title x',
+    "cat <<EOF\nit's open\ngit push",
+    'git push origin $(unclosed',
+    'bash <<EOF\ngit "push"',
+  ])
+  await assertPasses(["echo 'unclosed; git status; gh pr view 1"])
+})
+
+test('outgoing commands inside command substitutions are held', async () => {
+  await assertDenied([
+    'git -C $(git rev-parse --show-toplevel) push -u origin HEAD',
+    'git -C `pwd` push',
+    'gh api repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)/issues -f title=hi',
+    'url="$(gh pr create --title x --body y)"',
+    'OUT="$(git push 2>&1)"',
+    'echo "a `git push` b"',
+    'case $x in (a) git push;; esac',
+  ])
+  await assertPasses([
+    'gh pr view "$(git branch --show-current)" --json url',
+    'echo "a \\`git push\\` b" \'$(git push)\'',
+  ])
+})
+
 test('git and gh are found by path, as .exe, and behind wrappers and shell keywords', async () => {
   await assertDenied([
     'git.exe push origin HEAD',
@@ -139,6 +190,18 @@ test('git and gh are found by path, as .exe, and behind wrappers and shell keywo
     'git \\\n  push origin HEAD',
     'git -C ${DIR} push',
     'git push>/dev/null',
+    '>/dev/null 2>&1 git push',
+    'git -C /Users/x/My\\ Repo push origin HEAD',
+    '/c/Program\\ Files/Git/cmd/git.exe push',
+    'git --git-dir=/a\\ b/.git push',
+    'git "${OPTS[@]}" push',
+    'git lfs push origin main',
+    'sudo -E -u bob git push',
+    'gtimeout 60 git push',
+    'eval git push',
+    'stdbuf -oL git push',
+    'setsid git push',
+    'cmd /c git push',
     'git subtree push --prefix=docs origin gh-pages',
   ])
   await assertPasses([
@@ -177,6 +240,7 @@ test('gh passes only its read and local subcommands', async () => {
     // A value that looks like a read subcommand, or like a help flag.
     'gh pr --title view create --body x',
     'gh pr create --title x --body --help',
+    'gh pr create --title x -h',
   ])
   await assertPasses([
     'gh pr -R o/r view 1',
@@ -193,17 +257,31 @@ test('gh passes only its read and local subcommands', async () => {
     'gh pr create --help',
     'gh pr --help',
     'gh 2>&1 | head',
+    'gh pr ls',
+    'gh issue ls',
+    'gh repo ls o',
+    'gh pr create -h',
+    'gh repo deploy-key list',
+    'gh repo autolink list',
   ])
 })
 
-test('gh api writes are denied with attached field flags and placeholders in the path', () => assertDenied([
-  'gh api repos/o/r/issues -ftitle=hi',
-  'gh api repos/o/r/issues -Ftitle=hi',
-  'gh api repos/{owner}/{repo}/issues -f title=hi',
-  'gh api repos/o/r/issues -XPOST',
-  'gh api repos/o/r/issues --input body.json',
-  'gh api -X GET repos/o/r/issues -X POST',
-]))
+test('gh api is held for writes only, wherever its flags stand', async () => {
+  await assertDenied([
+    'gh api repos/o/r/issues -ftitle=hi',
+    'gh api repos/o/r/issues -Ftitle=hi',
+    'gh api repos/{owner}/{repo}/issues -f title=hi',
+    'gh api repos/o/r/issues -XPOST',
+    'gh api repos/o/r/issues --input body.json',
+    'gh api -X GET repos/o/r/issues -X POST',
+    'gh api --paginate graphql -f query="mutation { a }"',
+    'gh api -q graphql -X POST repos/o/r/issues',
+  ])
+  await assertPasses([
+    'gh api --paginate graphql -f query="query { a }"',
+    'gh api graphql -H "X-A: b" -f query="query { a }"',
+  ])
+})
 
 test('PowerShell commands are held like Bash commands', async () => {
   const repo = fixture()
@@ -251,11 +329,27 @@ test('a call that cannot be outgoing starts no process besides the one that read
   assert.ok(started('Bash', 'git push').includes('git'))
 })
 
+test('a command is held when the check itself fails', () => {
+  const bin = mkdtempSync(join(tmpdir(), 'gapkit-gate-bin-'))
+  writeFileSync(join(bin, 'awk'), '#!/bin/sh\nexit 2\n', { mode: 0o755 })
+  const out = hook({ ...subagent, cwd: fixture(), tool_name: 'Bash', tool_input: { command: 'gh pr view 1' } },
+    { PATH: `${bin}${delimiter}${process.env.PATH}` })
+  assert.equal(out?.permissionDecision, 'deny')
+})
+
 test('the denial stays valid JSON when the plugin root and the command hold quotes and backslashes', () => {
   const out = hook({ ...subagent, cwd: fixture(), tool_name: 'Bash', tool_input: { command: 'gh pr comment 1 --body x\\y && git push "origin" \'main\'' } },
     { CLAUDE_PLUGIN_ROOT: 'C:\\Users\\some "one"\\.claude\\plugins\\gapkit' })
   assert.equal(out.permissionDecision, 'deny')
   assert.match(out.permissionDecisionReason, /C:\\Users\\some "one"\\\.claude/)
+})
+
+test('a reason cut at its length limit stays valid UTF-8', () => {
+  for (const pad of ['', 'x']) {
+    const out = bash(fixture(), `git push origin ${pad}${'é'.repeat(200)}`)
+    assert.match(out.permissionDecisionReason, /é\)/)
+    assert.doesNotMatch(out.permissionDecisionReason, /\uFFFD/)
+  }
 })
 
 test('send and post MCP tools are denied, read tools pass, unknown verbs are denied', () => {
