@@ -98,11 +98,130 @@ test('a subagent is denied outgoing commands in their usual shapes', () => asser
   'git status\ngit push',
 ]))
 
-test('PowerShell commands are held like Bash commands', () => {
+test('a quoted word still counts, whole quoted strings do not', async () => {
+  await assertDenied([
+    'git "push" origin HEAD',
+    "git 'push'",
+    '"git" push',
+    'git -C "my dir" push',
+    'git -C "${DIR}" push',
+    `echo "don't"; git push && echo 'all done'`,
+    "# Don't force it\ngit push && echo 'all done'",
+    'git commit -m "say \\"hi"; git push origin "main"',
+  ])
+  await assertPasses([
+    'git commit -m "fix; git push later"',
+    'git commit -m "docs\n\ngit push is held\ngh is an allowlist"',
+    'echo "a|b" | grep b',
+    "git log --format='%h|%s' --grep push",
+    'grep -rn push\\|gh src',
+  ])
+})
+
+test('git and gh are found by path, as .exe, and behind wrappers and shell keywords', async () => {
+  await assertDenied([
+    'git.exe push origin HEAD',
+    'gh.exe pr create --title x',
+    '/usr/bin/git push',
+    '"C:\\Program Files\\Git\\cmd\\git.exe" push',
+    'timeout 60 git push',
+    'timeout -k 5 60s git push',
+    'nice git push',
+    'nice -n 10 git push',
+    'echo origin | xargs git push',
+    'echo origin | xargs -n1 -I % git push %',
+    'if true; then git push; fi',
+    'if false; then ls; else git push; fi',
+    'for r in origin; do git push $r; done',
+    '! git push',
+    'if ! git push; then echo failed; fi',
+    'f() { git push; }',
+    'git \\\n  push origin HEAD',
+    'git -C ${DIR} push',
+    'git push>/dev/null',
+    'git subtree push --prefix=docs origin gh-pages',
+  ])
+  await assertPasses([
+    'git stash push -m wip',
+    'git --no-pager log --grep push',
+    'git subtree pull --prefix=docs origin gh-pages',
+    'timeout 60 git status # before the push',
+    'if git diff --quiet; then echo nothing to push; fi',
+    'npm run push-docs --dry-run',
+    'ls .github/workflows/push.yml',
+    'command -v gh git',
+    'which gh && gh --version',
+  ])
+})
+
+test('gh passes only its read and local subcommands', async () => {
+  await assertDenied([
+    'gh pr new --title x',
+    'gh issue new --title x',
+    'gh pr -R o/r create --title x',
+    'gh pr update-branch 1',
+    'gh pr lock 1',
+    'gh issue develop 1',
+    'gh release delete-asset v1 a.zip',
+    'gh repo sync',
+    'gh repo deploy-key add key.pub',
+    'gh workflow enable ci.yml',
+    'gh run delete 1',
+    'gh cache delete 1',
+    'gh label clone o/r',
+    'gh project item-add 1 --owner o --url u',
+    'gh some-extension view',
+    'gh some-alias',
+  ])
+  await assertDenied([
+    // A value that looks like a read subcommand, or like a help flag.
+    'gh pr --title view create --body x',
+    'gh pr create --title x --body --help',
+  ])
+  await assertPasses([
+    'gh pr -R o/r view 1',
+    'gh pr --repo=o/r view 1',
+    'gh pr checks 1',
+    'gh pr checkout 1',
+    'gh run view 1 --log-failed',
+    'gh run watch 1',
+    'gh auth status',
+    'gh search issues x',
+    'gh issue list --repo o/r --label lesson --search "gate hook"',
+    'gh status',
+    'gh --version',
+    'gh pr create --help',
+    'gh pr --help',
+    'gh 2>&1 | head',
+  ])
+})
+
+test('gh api writes are denied with attached field flags and placeholders in the path', () => assertDenied([
+  'gh api repos/o/r/issues -ftitle=hi',
+  'gh api repos/o/r/issues -Ftitle=hi',
+  'gh api repos/{owner}/{repo}/issues -f title=hi',
+  'gh api repos/o/r/issues -XPOST',
+  'gh api repos/o/r/issues --input body.json',
+  'gh api -X GET repos/o/r/issues -X POST',
+]))
+
+test('PowerShell commands are held like Bash commands', async () => {
   const repo = fixture()
   assert.equal(powershell(repo, 'git push origin HEAD')?.permissionDecision, 'deny')
   assert.equal(powershell(repo, 'git push origin HEAD', { session_id: 'sess' })?.permissionDecision, 'ask')
-  assert.equal(powershell(repo, 'gh pr create --title x --body y')?.permissionDecision, 'deny')
+  await assertDenied([
+    'gh pr create --title x --body y',
+    '& "C:\\Program Files\\Git\\cmd\\git.exe" push',
+    'if ($?) {git push}',
+    '$out = git push 2>&1',
+    'git `\n  push origin HEAD',
+    'cd C:\\src\\\ngit push',
+    "git commit -m @'\nfix: don't push\n'@; git push origin 'main'",
+  ], 'PowerShell')
+  await assertPasses([
+    'git status; Get-ChildItem .github',
+    "git commit -m @'\nfix: don't\n\ngit push later\n'@",
+  ], 'PowerShell')
 })
 
 test('hooks.json sends Bash, PowerShell and MCP calls to the gate and lets them through when the hook cannot run', () => {

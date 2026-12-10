@@ -67,44 +67,145 @@ done
 [ -z "$state" ] && [ -n "$agent" ] && state=$fallback
 [ -n "$state" ] || exit 0
 
-what=
-if [ "$tool" = Bash ] || [ "$tool" = PowerShell ]; then
-  # The command, unescaped enough to read: quoted strings dropped, then one
-  # command per line.
-  cmd=$(printf '"%s' "$command" \
-    | sed -n -E 's/^"(([^"\\]|\\.)*)".*/\1/p' \
-    | sed -E 's/\\[nr]/;/g; s/\\t/ /g; s/\\"/"/g')
-  segments=$(printf '%s' "$cmd" \
-    | sed -E "s/\"[^\"]*\"//g; s/'[^']*'//g" \
-    | tr ';&|()`{}' '\n\n\n\n\n\n\n\n' \
-    | sed -E 's/^[[:space:]]+//; s/[[:space:]]+/ /g' \
-    | sed -E 's/^(([A-Za-z_][A-Za-z0-9_]*=[^ ]* )|((rtk|proxy|env|command|sudo|exec|time|nohup) ))*//')
-  what=$(printf '%s\n' "$segments" | grep -E \
-    -e '^git( -[^ ]+( [^- ][^ ]*)?)* push( |$)' \
-    -e '^gh pr (create|edit|comment|review|merge|close|reopen|ready)( |$)' \
-    -e '^gh issue (create|comment|edit|close|reopen|delete|transfer|lock|unlock|pin|unpin)( |$)' \
-    -e '^gh (release|label|repo|gist|secret|variable) (create|edit|delete|upload|set|rename|archive|fork)( |$)' \
-    -e '^gh workflow run( |$)' \
-    -e '^gh run (rerun|cancel)( |$)' | head -n 1)
-  if [ -z "$what" ]; then
-    # gh api writes: a method other than GET, or fields without an explicit GET
+# Splits the JSON-escaped command on stdin into one simple command per line.
+# Until the last rules, \001 is a backslash and \002 a double quote of the
+# command's own, and a newline is `;`.
+split_commands() {
+  local bs=$'\001' dq=$'\002' sq="'" git_or_gh='([Gg][Ii][Tt]|[Gg][Hh])(\.[Ee][Xx][Ee])?'
+  local word="[^\"'[:space:];&|(){}\`]" escapes rules
+  if [ "$tool" = PowerShell ]; then
+    escapes=(-e 's/`(\\r)?\\n/ /g')
+  else
+    escapes=(
+      -e "s/$bs$bs/\//g"
+      -e "s/$bs"'(\\r)?\\n/ /g'
+      -e "s/$bs[;&|()$dq]/.../g"
+      -e "s/$sq$bs$sq$sq//g"
+    )
+  fi
+  rules=(
+    -e 's/\\\\/'"$bs/g"
+    -e 's/\\"/'"$dq/g"
+    -e 's/".*//'
+    "${escapes[@]}"
+    -e 's/\\[nr]/;/g'
+    -e 's/\\t/ /g'
+    -e "s/$dq/\"/g"
+    -e "s/$bs/\//g"
+    -e '/[Mm][Uu][Tt][Aa][Tt][Ii][Oo][Nn]/s/^/has-mutation;/'
+    # An apostrophe (a comment, a heredoc) does not open a quoted string.
+    -e "s/([A-Za-z])$sq(t|s|re|ll|ve|d|m)([[:space:].,;:!?]|$)/\1\2\3/g"
+    # Quoted strings become `...`, except the program's own path and a single
+    # word, which are unquoted: `git "push"` pushes too.
+    -e "s/\"[^\"]*\/$git_or_gh\"/\1/g"
+    -e "s/$sq[^$sq]*\/$git_or_gh$sq/\1/g"
+    -e "s/\"($word+)\"/\1/g"
+    -e "s/$sq($word+)$sq/\1/g"
+    -e 's/"[^"]*"/.../g'
+    -e "s/$sq[^$sq]*$sq/.../g"
+    # Braces inside a word, as in ${dir} and {owner}, do not end the command.
+    -e 's/\$?\{[^[:space:];&|(){}`]*\}/.../g'
+    -e 'y/;&|()`{}/\n\n\n\n\n\n\n\n/'
+  )
+  LC_ALL=C sed -E "${rules[@]}"
+}
+
+# Prints the first outgoing command. gh fails closed: only subcommands that
+# read, or change nothing but the local checkout, pass.
+first_outgoing='
+function program(word) {
+  word = tolower(word)
+  sub(/.*\//, "", word)
+  sub(/\.exe$/, "", word)
+  return word
+}
+function hold(  text) {
+  for (text = $i; i < NF; ) text = text " " $(++i)
+  print substr(text, 1, 200)
+  exit
+}
+BEGIN {
+  gh_groups = " browse co completion help search status version "
+  gh_reads = " attestation:download attestation:trusted-root attestation:verify" \
+    " alias:list auth:status cache:list codespace:list codespace:logs codespace:view" \
+    " config:get config:list extension:list extension:search" \
+    " gist:clone gist:list gist:view gpg-key:list issue:list issue:status issue:view" \
+    " label:list org:list pr:checkout pr:checks pr:diff pr:list pr:status pr:view" \
+    " project:field-list project:item-list project:list project:view" \
+    " release:download release:list release:verify release:verify-asset release:view" \
+    " repo:clone repo:gitignore repo:license repo:list repo:set-default repo:view" \
+    " ruleset:check ruleset:list ruleset:view run:download run:list run:view run:watch" \
+    " secret:list ssh-key:list variable:get variable:list workflow:list workflow:view "
+}
+$1 == "has-mutation" { mutation = 1; next }
+{
+  # Skip what can stand before the program: assignments, shell keywords, and
+  # wrappers with their options.
+  wrapped = 0
+  for (i = 1; i <= NF; i++) {
+    if ($i ~ /^\$?[A-Za-z_][A-Za-z0-9_:]*=/) continue
+    if ($i ~ /^\$[A-Za-z_]/ && $(i + 1) == "=") { i++; continue }
+    if ($i ~ /^(if|then|elif|else|while|until|do|!)$/) continue
+    if ($i == "command" && $(i + 1) ~ /^-[vV]$/) next
+    if (program($i) ~ /^(rtk|proxy|env|command|sudo|exec|time|nohup|timeout|nice|xargs)$/) { wrapped = 1; continue }
+    if (!wrapped || $i !~ /^(-.*|[0-9.]+[smhd]?)$/) break
+    if ($i ~ /^-[CEIadgsu]$/ && program($(i + 1)) !~ /^(git|gh)$/) i++
+  }
+
+  if (program($i) == "git") {
+    for (j = i + 1; $j ~ /^-/; j++)
+      if ($j ~ /^(-C|-c|--git-dir|--work-tree|--namespace|--config-env|--attr-source)$/) j++
+    if ($j ~ /^push([<>].*)?$/ || ($j == "subtree" && / push( |$)/)) hold()
+    next
+  }
+  if (program($i) != "gh") next
+
+  group = verb = ""
+  unknown_flag = 0
+  for (j = i + 1; j <= NF && verb == ""; j++) {
+    if ($j ~ /^(-R|--repo)$/) j++
+    else if ($j ~ /^(-R.+|--repo=.*|--help|--version)$/) continue
+    else if ($j ~ /^[0-9]*[<>]/) break
+    # It may take the next word as its value, so the subcommand is uncertain.
+    else if ($j ~ /^-/) unknown_flag = 1
+    else if (group != "") verb = $j
+    else {
+      group = $j
+      if (group == "api" || index(gh_groups, " " group " ")) break
+    }
+  }
+  if (group == "") next
+  if (unknown_flag && (verb != "" || group == "api" || index(gh_groups, " " group " "))) hold()
+
+  if (group == "api") {
+    # A write has a method other than GET, or fields without an explicit GET
     # (gh switches to POST when fields are given). GraphQL always posts, so
     # only a mutation counts there.
-    for api in $(printf '%s\n' "$segments" | grep -n -E '^gh api( |$)' | cut -d: -f1); do
-      seg=$(printf '%s\n' "$segments" | sed -n "${api}p")
-      case "$seg" in
-        'gh api graphql'*)
-          printf '%s' "$cmd" | grep -q -i mutation && what=$seg && break
-          continue ;;
-      esac
-      method=$(printf '%s' "$seg" | grep -o -i -E '(-X|--method)[ =]?[a-z]+' | head -n 1 | sed -E 's/^(-X|--method)[ =]?//' | tr 'a-z' 'A-Z')
-      if { [ -n "$method" ] && [ "$method" != GET ]; } \
-        || { [ -z "$method" ] && printf '%s' "$seg" | grep -q -E ' (-f|-F|--field|--raw-field|--input)( |=|$)'; }; then
-        what=$seg
-        break
-      fi
-    done
-  fi
+    if ($(j + 1) == "graphql") {
+      if (mutation) hold()
+      next
+    }
+    method = fields = ""
+    for (j++; j <= NF; j++) {
+      if (match($j, /^(-i*X|--method)=?/)) {
+        method = substr($j, RLENGTH + 1)
+        if (method == "") method = $(++j)
+        if (toupper(method) != "GET") hold()
+      } else if ($j ~ /^(-i*[fF]|--field|--raw-field|--input)/) fields = 1
+    }
+    if (fields && method == "") hold()
+    next
+  }
+  if (index(gh_groups, " " group " ")) next
+  # With no subcommand, gh prints the help of a group it knows.
+  if (verb == "" && index(gh_reads, " " group ":")) next
+  if (index(gh_reads, " " group ":" verb " ") || $j == "--help") next
+  hold()
+}'
+
+what=
+if [ "$tool" = Bash ] || [ "$tool" = PowerShell ]; then
+  what=$(printf '%s\n' "$command" | split_commands | LC_ALL=C awk "$first_outgoing")
 else
   # Fail closed: the tool passes only when its name has a read verb and no
   # write verb (`slack_read_channel`, `getDiagnostics`, `query-docs`).
