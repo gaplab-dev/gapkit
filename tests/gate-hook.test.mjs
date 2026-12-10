@@ -228,6 +228,12 @@ test('a heredoc body is text only when a plain cat or tee reads it and nothing e
   ])
 })
 
+test('the hook files are checked out with LF line endings', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  for (const file of ['hooks/gate-check.sh', 'hooks/context-check.sh', 'hooks/first-outgoing.awk'])
+    assert.match(execFileSync('git', ['-C', root, 'check-attr', 'eol', '--', file]).toString(), /eol: lf/)
+})
+
 test('git and gh are found by path, as .exe, and behind wrappers and shell keywords', async () => {
   await assertDenied([
     'git.exe push origin HEAD',
