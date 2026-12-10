@@ -52,6 +52,12 @@ gapkit's `PreToolUse` hook (`<plugin>/hooks/gate-check.sh`) enforces this while 
 - **Subagents** are denied outgoing actions, with a message to report them as class A blockers (`blockers.md`). Only the lead posts.
 - **The main session** gets a permission prompt for each outgoing action, so the human confirms it against the approved Gate 2 numbers. In auto mode the prompt still appears.
 
-Outgoing actions are `git push`; `gh pr`, `gh issue`, `gh release`, `gh label`, `gh repo` and similar writes; `gh workflow run`; `gh api` with a method other than GET, with fields and no explicit GET, or with a GraphQL mutation; and MCP tools whose name has no read verb (`get`, `list`, `search`, `read`, `fetch`, `query`, …) or has a write verb (`send`, `post`, `create`, `update`, `comment`, …).
+It reads the `Bash` and `PowerShell` tools and every MCP call. Outgoing actions are `git push` and `git subtree push`; every `gh` subcommand that isn't on the hook's list of read and local ones (`view`, `list`, `diff`, `checks`, `status`, `checkout`, `search`, …), so an unknown one is held; `gh api` with a method other than GET, with fields and no explicit GET, or with a GraphQL mutation; and MCP tools whose name has no read verb (`get`, `list`, `search`, `read`, `fetch`, `query`, …) or has a write verb (`send`, `post`, `create`, `update`, `comment`, …), browser tools such as `browser_navigate` included.
 
-The hook finds the run by `Session:` in `state.md`. A subagent whose session doesn't match is still covered by any armed run in the repo, worktrees included. It is a guardrail against mistakes and injected instructions, not a sandbox: it ignores quoted strings, so `bash -c "git push"` or a script that pushes gets past it. The rule above still holds where the hook can't see.
+The hook finds the run by `Session:` in `state.md`. A subagent whose session doesn't match is still covered by any run in the repo with `Status: active`, worktrees included; a `pr-open` run holds only the sessions it names.
+
+It is a guardrail against mistakes, not a sandbox, and the rule above still holds where the hook can't see:
+
+- It ignores quoted strings of more than one word, so `bash -c "git push"` gets past it, and so do a script or git alias that pushes and a GraphQL mutation read from a file.
+- A subagent with a shell can edit the run's `state.md` and disarm it, so it is no protection against an injected instruction that targets the hook itself.
+- On Windows it needs Git Bash. Without it the hook can't run, and nothing is held.
