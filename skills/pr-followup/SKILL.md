@@ -13,7 +13,7 @@ You work one **round**: everything new on the PR since the last round, triaged, 
 
 1. **Find the PR.** From the human's words; else the PR for the current branch; else ask. Use the repo's tracker tool (`<plugin>/shared/repo-rules.md`).
 
-2. **Find or create the run.** Look for a `state.md` under `.gapkit/runs/` whose `PR:` line names this PR. When one exists, read it with its `spec.md`, tickets and `assumptions.md`; this PR came from a lead run. Otherwise create `.gapkit/runs/<date>-pr-<number>/` per `<plugin>/shared/workspace.md`, with `state.md` from `<plugin>/shared/templates/state.md` (`Mode: followup`, `Status: pr-open`, `PR:` set). Set `Phase: follow-up`.
+2. **Find or create the run.** Look for a `state.md` under `.gapkit/runs/` whose `PR:` line names this PR. When one exists, read it with its `spec.md`, tickets and `assumptions.md`; this PR came from a lead run. Otherwise create `.gapkit/runs/<date>-pr-<number>/` per `<plugin>/shared/workspace.md`, with `state.md` from `<plugin>/shared/templates/state.md` (`Mode: followup`, `Status: pr-open`, `PR:` set). Set `Session:` to the current session, so gapkit's gate hook covers this round (`<plugin>/shared/gates.md`), and `Phase: follow-up`.
 
 3. **Gather what's new** since the last round recorded in `state.md` (everything, on the first round):
    - Reviews, review comments and conversation comments, with each author's write access (`untrusted-input.md`). On GitHub, inline review comments come only from the pulls comments API (`gh api repos/<owner>/<repo>/pulls/<n>/comments`); `gh pr view` leaves them out.

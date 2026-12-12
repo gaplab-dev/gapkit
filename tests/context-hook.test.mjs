@@ -33,6 +33,15 @@ test('the note stays valid JSON when the plugin root has backslashes and quotes'
   assert.match(parsed.hookSpecificOutput.additionalContext, /150k mark/)
 })
 
+test('an earlier done run for the same session does not hide the active one', () => {
+  const { repo, transcript } = fixture()
+  const old = join(repo, '.gapkit', 'runs', '2026-12-01-a')
+  mkdirSync(old, { recursive: true })
+  writeFileSync(join(old, 'state.md'), 'Session: sess\nStatus: done\n')
+  const out = hook({ session_id: 'sess', transcript_path: transcript, cwd: repo, hook_event_name: 'UserPromptSubmit' }, '/p')
+  assert.match(JSON.parse(out).hookSpecificOutput.additionalContext, /150k mark/)
+})
+
 test('a session that is not an active lead run gets nothing', () => {
   const { repo, transcript } = fixture()
   const out = hook({ session_id: 'other', transcript_path: transcript, cwd: repo, hook_event_name: 'UserPromptSubmit' }, '/p')

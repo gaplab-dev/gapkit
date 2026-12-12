@@ -34,6 +34,8 @@ After the workflow returns, the lead writes each blocker into its ticket file un
 
 When a blocker is a denied command, the lead asks the human whether it may run. On approval, the lead runs the command itself in the main session, where the human sees the permission prompt directly, then starts the ticket again with the command's outcome in its blocker answer.
 
+An outgoing action denied by gapkit's gate hook (`gates.md`) is the exception: it never runs mid-run. The lead adds it to Gate 2's numbered actions, and the ticket continues without it.
+
 ## After the escalation ladder
 
 A ticket that fails at the top of the ladder (`routing.md`) gets three ways forward, offered to the human together:
