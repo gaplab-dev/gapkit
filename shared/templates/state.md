@@ -7,6 +7,7 @@ Flags: <--lean, --fable, or none>
 Phase: <context | grill | spec | gate-1 | workflow | blockers | gate-2 | closing | follow-up>
 Base branch: <the repo's default branch>
 Integration branch: gapkit/<slug>
+Integration tree: <absolute path | none>
 PR: <URL once opened | none>
 Updated: <date and time>
 

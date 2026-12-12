@@ -1,0 +1,61 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// Section names of shared/integration-tree.md are a contract: modes, gates and skills cite them
+// by name, as `<plugin>/shared/integration-tree.md` "Create", and a renamed section breaks them.
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const TREE_DOC = join(ROOT, 'shared', 'integration-tree.md')
+const SKIP = new Set(['.git', '.claude', '.gapkit', '.scratch', 'node_modules'])
+
+function markdownFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    if (SKIP.has(e.name)) return []
+    const path = join(dir, e.name)
+    if (e.isDirectory()) return markdownFiles(path)
+    return e.name.endsWith('.md') && e.name !== 'CHANGELOG.md' ? [path] : []
+  })
+}
+
+const headings = () => readFileSync(TREE_DOC, 'utf8').split('\n')
+  .filter((l) => l.startsWith('## ')).map((l) => l.slice(3).trim())
+
+// `integration-tree.md` "A", "B" and "C": every quoted name in the list after the file name.
+const CITATION = /integration-tree\.md`?((?:\s*(?:,|and|or)?\s*["'][^"'\n]+["'])+)/g
+function citations() {
+  return markdownFiles(ROOT).flatMap((file) => {
+    const text = readFileSync(file, 'utf8')
+    return [...text.matchAll(CITATION)].flatMap((m) => [...m[1].matchAll(/["']([^"'\n]+)["']/g)]
+      .map((n) => ({ file: relative(ROOT, file), section: n[1] })))
+  })
+}
+
+test('integration-tree.md has the sections its callers rely on', () => {
+  const have = headings()
+  for (const s of ['Terms', 'Where it goes', 'Create', 'Working in the tree', 'At Gate 2', 'Removal']) {
+    assert.ok(have.includes(s), `missing section "${s}"; have ${JSON.stringify(have)}`)
+  }
+})
+
+test('every citation of an integration-tree.md section names one that exists', () => {
+  const have = new Set(headings())
+  const cited = citations()
+  assert.ok(cited.length > 0, 'no file cites a section of integration-tree.md')
+  const broken = cited.filter((c) => !have.has(c.section))
+  assert.deepEqual(broken, [])
+})
+
+// Agents read these files with tools, where only a <plugin>/... path resolves. README.md is for
+// people on GitHub and links by relative path instead.
+test('files that cite integration-tree.md name it by its <plugin> path', () => {
+  const bare = markdownFiles(ROOT)
+    .filter((f) => f !== TREE_DOC && relative(ROOT, f) !== 'README.md')
+    .filter((f) => {
+      const text = readFileSync(f, 'utf8')
+      return text.includes('integration-tree.md') && !text.includes('<plugin>/shared/integration-tree.md')
+    })
+    .map((f) => relative(ROOT, f))
+  assert.deepEqual(bare, [])
+})

@@ -3,6 +3,7 @@
 Revision: <1, 2, ...> (<what changed since the previous revision>)
 Flags: <--lean, --fable, or none>
 Integration branch: gapkit/<slug>
+Integration tree: <absolute path>
 Max parallel tickets: <3>
 
 ## Graph
@@ -23,7 +24,7 @@ Max parallel tickets: <3>
 
 ## Risky local operations (approval needed)
 
-<Dependency installs, heavy builds, deletes; or "none".>
+<Dependency installs (including the setup command in the integration tree), heavy builds, deletes; or "none".>
 
 ## Preflight
 

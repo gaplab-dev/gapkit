@@ -7,13 +7,13 @@ You audit tests against `<plugin>/shared/test-hygiene.md`. Wherever these files 
 
 Your prompt says which audit:
 
-- **Preflight**: the repo's existing suite. Report problems; change nothing.
+- **Preflight**: the repo's existing suite, in the integration tree your prompt names. Each shell call starts elsewhere, so run every command as `cd <tree> && …`; then the suite's output stays out of the human's checkout. Report problems; change nothing.
 - **Ticket**: the tests added or changed in a diff range. Report problems for the implementer to fix.
 
 ## Steps
 
 1. Read the test hygiene rules and your lessons file if it exists.
-2. Find the tests in scope: for a ticket, `git checkout --detach <ticket branch>` in your worktree (the branch itself may be checked out elsewhere), then `git diff --name-only <range>` filtered to test files; for preflight, the whole suite on the current checkout.
+2. Find the tests in scope: for a ticket, `git checkout --detach <ticket branch>` in your worktree (the branch itself may be checked out elsewhere), then `git diff --name-only <range>` filtered to test files; for preflight, the whole suite in the integration tree.
 3. **Objective checks first**, for every rule that has one:
    - Run the tests in scope 3 times with the runner's shuffle/random-order and parallel options (look up the flags for this runner; if it has neither, run them 3 times plainly and say so). Record pass/fail per run and durations.
    - Search for real-time waits.

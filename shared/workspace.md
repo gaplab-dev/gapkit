@@ -14,6 +14,10 @@
 │   ├── plan.md               revised on re-plan
 │   ├── assumptions.md
 │   ├── repro.md              debug mode: how the bug was reproduced
+│   ├── main-checkout.txt     the main checkout's HEAD and status at preflight (integration-tree.md)
+│   ├── attempts.txt          the run's attempt branches, selected at Gate 2 (integration-tree.md)
+│   ├── tree/                 the integration tree: a git worktree on gapkit/<slug>; kept while a PR is open
+│   ├── debug-tree/           debug mode: a temporary worktree for throwaway logging, removed afterwards
 │   ├── report.md
 │   └── .context-level        written by the context hook; safe to ignore
 ├── review-pr/<id>/           one folder per reviewed PR or branch (id: PR number, or branch with / as -)
@@ -34,4 +38,4 @@ Run `git check-ignore -q .gapkit/probe` from the repo root. Exit 0 means `.gapki
 
 ## Writing elsewhere
 
-gapkit writes outside `.gapkit/` only for the work itself: source and test files a ticket changes, on the run's local branch or a ticket worktree. The one other exception is a `review-pr` worktree, moved outside the repo when the repo's test runner would also pick up tests from inside `.gapkit/` (review-pr step 3). Everything else stays in `.gapkit/`.
+gapkit writes outside `.gapkit/` only for the work itself: source and test files a ticket changes, on the run's local branch or a ticket worktree. The run's integration tree, where the lead and the integrator write the work, sits at `runs/<slug>/tree` but is a checkout of the repo: what is written there is the work, committed on `gapkit/<slug>`, not a run file (`<plugin>/shared/integration-tree.md`). The one other exception is a `review-pr` worktree, moved outside the repo when the repo's test runner would also pick up tests from inside `.gapkit/` (review-pr step 3). Everything else stays in `.gapkit/`.
