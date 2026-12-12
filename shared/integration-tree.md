@@ -93,3 +93,28 @@ Gate 1 lists the tools named, each with the one-line ignore the human could add.
 2. When git refuses because of modified or untracked files, run `git -C "<tree>" status --porcelain`. When it lists only test output (coverage, snapshots, temp files), use `git worktree remove --force "<tree>"`. Otherwise show the human what is there and ask.
 3. Check that the folder is gone. Package managers can leave links behind (on Windows, junctions in `node_modules`) that `git worktree remove` doesn't delete. When the folder remains, check it holds no regular files, delete the links without following them, and remove the empty folders.
 4. Set `Integration tree: none` in `state.md`.
+
+## Resume
+
+Used by `--resume` (`<plugin>/shared/handoff.md`) and by `gapkit:pr-followup`, for a run whose `Integration tree:` line is a path.
+
+1. Check that the path exists and that `git worktree list --porcelain` has a `worktree <path>` entry for it. When both hold, use it.
+2. Otherwise run `git worktree prune`, then recreate the tree from the existing branch `gapkit/<slug>` per "Create" steps 2 to 5: check out the existing branch (step 2), record the path (3), copy the local config again (4) and run the setup command (5). Skip step 1: the main checkout's snapshot is the one the run started with. Say in the resume summary that the tree was recreated, and ask for the setup-command approval in that same summary, with the copied paths.
+3. When the branch `gapkit/<slug>` is gone too, report it as a missing branch (`handoff.md` resume step 3); don't invent one.
+
+**Legacy runs** (made by gapkit 0.2.0 or 0.3.x) have no `Integration tree:` line, and `gapkit/<slug>` is usually checked out in the main checkout, where "Create" step 2 would fail. When the main checkout is clean (`git status --porcelain` is empty), offer to switch it back to the base branch, then create the tree. When it isn't clean, ask the human what to do; never switch it yourself without that answer. Write the new `Integration tree:` line into `state.md` after the tree exists.
+
+## Kept trees
+
+A tree kept for an open PR ("At Gate 2", "With a PR") is removed when the PR is merged or closed. Two triggers, both ending in the same close.
+
+- **(a) `gapkit:pr-followup`** finds the PR merged or closed: it offers to remove the integration tree and the local branch `gapkit/<slug>`, then closes the run (`Status: done`, follow-up section in `report.md`).
+- **(b) At the start of every lead run**, check each run whose `state.md` has `Status: pr-open` and an `Integration tree:` other than `none`. The check is read-only, a PR state lookup: the tracker tool in that run's `plan.md`, else `gh pr view <n> --json state`. For a PR that is merged or closed, make a one-line offer, for example "PR 15 of run `<slug>` is merged: remove its tree and branch and close the run?". On a yes, run the same close as (a).
+
+The close, for both triggers:
+
+1. Remove the tree per "Removal".
+2. Delete the local branch `gapkit/<slug>`: `git branch -d`, and `git branch -D` only when the PR was merged (a squash merge leaves the branch looking unmerged) or the human says so. After a closed, unmerged PR, name what is on the branch first.
+3. Write the report (`pr-followup` step 9), set `Status: done` in `state.md`.
+
+Neither trigger removes anything without the human's yes. While a tree is kept, the isolated services of the run stop at Gate 2 all the same: the tree stays, the processes don't.

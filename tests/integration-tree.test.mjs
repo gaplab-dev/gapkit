@@ -34,7 +34,7 @@ function citations() {
 
 test('integration-tree.md has the sections its callers rely on', () => {
   const have = headings()
-  for (const s of ['Terms', 'Where it goes', 'Create', 'Working in the tree', 'At Gate 2', 'Removal']) {
+  for (const s of ['Terms', 'Where it goes', 'Create', 'Working in the tree', 'At Gate 2', 'Removal', 'Resume', 'Kept trees']) {
     assert.ok(have.includes(s), `missing section "${s}"; have ${JSON.stringify(have)}`)
   }
 })
@@ -58,4 +58,20 @@ test('files that cite integration-tree.md name it by its <plugin> path', () => {
     })
     .map((f) => relative(ROOT, f))
   assert.deepEqual(bare, [])
+})
+
+const read = (...p) => readFileSync(join(ROOT, ...p), 'utf8')
+
+test('pr-followup works in the run tree and cites sections that exist', () => {
+  const t = read('skills', 'pr-followup', 'SKILL.md')
+  assert.match(t, /integration-tree\.md`? "Create"/)
+  assert.match(t, /"Kept trees"/)
+  assert.match(t, /"At Gate 2"/)
+  assert.doesNotMatch(t, /checked out locally from a clean tree/)
+  assert.match(t, /gapkit\/<slug>-r\[0-9\]\+\$/)
+})
+
+test('resume and the lead point to the tree sections', () => {
+  assert.match(read('shared', 'handoff.md'), /integration-tree\.md`? "Resume"/)
+  assert.match(read('skills', 'lead', 'SKILL.md'), /integration-tree\.md`? "Kept trees"/)
 })
