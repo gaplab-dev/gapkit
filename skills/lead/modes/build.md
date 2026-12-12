@@ -22,11 +22,12 @@ Spawn `devils-advocate` on the spec, design, tickets and plan (with `--lean`, on
 
 ## 5. Preflight
 
-1. `git status --porcelain` must be empty. Uncommitted changes are a class A question: ask whether to commit, stash or stop.
-2. **Test prerequisites** (`repo-rules.md`): services the suite needs (database, cache, emulators). If any isn't running, ask the human once to approve starting them with the repo's command, then start them. Use the repo's own local configuration for their credentials, and keep secret values out of every run file.
-3. Run the repo's test, typecheck and lint commands. Record pass/fail and the full suite duration in seconds.
-4. Spawn `test-auditor` with "Audit: preflight". Its findings are reported at Gate 1, not fixed.
-5. Create the integration branch from the current commit and check it out: `git checkout -b gapkit/<slug>`. The integrator merges into this checkout, so it stays on this branch for the whole run.
+The run integrates in its own worktree, the integration tree, and leaves the human's main checkout as it was. Its lifecycle is in `<plugin>/shared/integration-tree.md`.
+
+1. **Main checkout and integration tree**: follow `<plugin>/shared/integration-tree.md` "Where it goes" and "Create": the main checkout's snapshot and dirty check, the worktree on `gapkit/<slug>`, its path in `state.md` and `plan.md`, and the local config copy.
+2. **Test prerequisites and setup command** (`repo-rules.md`): the services the suite needs (database, cache, emulators), and the setup command for a fresh worktree. Ask the human once to approve starting the services that aren't running and running the setup command in the tree, and show the copied config paths in the same question (never their values). Then do both. Use the repo's own local configuration for the services' credentials, and keep secret values out of every run file.
+3. **Baseline in the tree**: run the repo's test, typecheck and lint commands in the integration tree (`integration-tree.md` "Working in the tree"), so a broken setup shows before Gate 1. Record pass/fail and the full suite duration in seconds.
+4. **Preflight audit**: spawn `test-auditor` with "Audit: preflight" and the integration tree's absolute path. Its findings are reported at Gate 1, not fixed.
 
 ## 6. Gate 1
 
@@ -37,12 +38,15 @@ Present the plan as `gates.md` describes. Apply the routing rules for fable offe
 Call the Workflow tool with `scriptPath: "<plugin>/skills/lead/workflows/build.js"` and `args` built from the approved plan. The args shape is documented at the top of that script. Notes:
 
 - `pluginRoot` is `<plugin>`; `runDir` and `lessonsDir` are absolute paths.
+- `integrationTree` is the absolute path on the `Integration tree:` line of `state.md`. The integrator and QA work there. It is required: without it, or with a relative path, the workflow starts no agent.
 - Model and effort for every role come from `routing.md`, adjusted for `--lean` and fable.
 - `maxParallel` is the plan's value (default 3).
 - `agentPrefix` per `spawning.md`.
 - `done`, `resume` and `answers` are empty on the first run.
 
 ## 8. After the workflow returns
+
+**An `{ error }` result** means the workflow rejected its `args` and stopped before starting any agent; the message names what was wrong. Nothing ran, so there is nothing to record: fix the `args` and run it again. Otherwise:
 
 1. Update each ticket's `Status:` line; write each blocker into its ticket under `## Blocker`; append the returned assumptions to `assumptions.md`.
 2. **Blocked or failed tickets**: ask the human about all of them in one message. For each one, dropping it is also a choice: offer it, naming the tickets that depend on it. When a ticket failed because it depends on one that is not in the plan, ask whether to drop it too, re-plan it without that dependency, or put the missing ticket back. For a ticket that failed at the top of the escalation ladder, offer the three ways forward in `blockers.md`. For a denied command, ask whether it may run; on approval run it yourself here, and pass its outcome as that ticket's answer. Record the answers in the ticket files.
@@ -52,14 +56,15 @@ Call the Workflow tool with `scriptPath: "<plugin>/skills/lead/workflows/build.j
 
 ## 9. Catch up with the base branch
 
-The base branch may have moved during the run. On the integration branch, `git fetch` and merge the latest base branch, then run the full suite, typecheck and lint. A conflict you can't resolve with both sides' intent kept, or a red suite, is a blocker: handle it as in step 8.
+The base branch may have moved during the run. In the integration tree (`integration-tree.md` "Working in the tree"), `git fetch` and merge the latest base branch into `gapkit/<slug>`, then run the full suite, typecheck and lint there. A conflict you can't resolve with both sides' intent kept, or a red suite, is a blocker: handle it as in step 8.
 
 ## 10. Gate 2
 
 1. **PR shape**: one PR for the run. With more than 5 tickets, also offer one PR per graph layer, stacked in layer order, so each stays reviewable; the human picks at Gate 2.
 2. Spawn a `writer` for each outgoing text: the PR body (or bodies), ticket comments, new tickets.
 3. **Lessons for gapkit**: for each new lesson that would help any gapkit user, not just this repo, prepare an upstream proposal as `lessons.md` describes.
-4. Present Gate 2 as `gates.md` describes. Include, as an action of its own, cleaning up the run's attempt branches and worktrees (`git worktree list`, `git branch --list 'gapkit/<slug>-*'`).
+4. Present Gate 2 as `gates.md` describes, with the integration tree handled per `<plugin>/shared/integration-tree.md` "At Gate 2": the main checkout's outcome check, the tree's actions (with or without a PR), and the unmerged attempt branches listed.
 5. Run only the approved actions, one command or tool call each, with the repo's tracker tool and git; gapkit's gate hook asks the human to confirm each one. Push under the repo's branch naming convention when it has one.
+6. Last, delete the run's attempt branches and their worktrees per `integration-tree.md` "At Gate 2", without asking.
 
 Return to the lead skill's step 8.

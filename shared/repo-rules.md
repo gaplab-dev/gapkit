@@ -14,6 +14,8 @@ gapkit skills carry the general process. Everything specific to one repo comes f
 |---|---|
 | Test, typecheck and lint commands | The manifest's scripts; if none, ask in the grill |
 | Test prerequisites: services the suite needs and the command that starts them | A compose file or scripts in the repo; if tests fail on a missing service, ask in the grill |
+| Git-ignored files a fresh worktree needs (local config such as `.env`): the repo's `.worktreeinclude` (gitignore syntax; only files that match and are git-ignored), else a rule in its docs | Ask in the grill when the suite or the app reads a git-ignored file |
+| Setup command for a fresh worktree | The manifest's lockfile-respecting install command; `none` when there is nothing to install |
 | Default (base) branch | `git symbolic-ref refs/remotes/origin/HEAD`, else the current branch |
 | How to start the app locally (for `qa-ui`, `qa-api`) | Ask in the grill when QA needs it |
 | Issue tracker and how to reach it | `gh` when the remote is GitHub and `gh` is authenticated; otherwise look for a Linear or Jira MCP server; otherwise none, and tickets stay local |
