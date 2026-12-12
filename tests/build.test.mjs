@@ -13,6 +13,7 @@ function plan(over = {}) {
   })
   return {
     pluginRoot: '/p', runDir: '/r', lessonsDir: '/l', slug: 's', integrationBranch: 'gapkit/s',
+    integrationTree: '/r/tree',
     commands: { test: 't', typecheck: 'tc', lint: 'l' }, baselineSeconds: 10, lean: false, maxParallel: 3,
     layers: [['01']], tickets: { '01': ticket('01') },
     testAuditor: route('sonnet', 'medium'), integrator: route('sonnet', 'medium'),
@@ -331,4 +332,81 @@ test('red after merge retries once, one rung up, with the failure as a fix item'
   assert.equal(retry.opts.model, 'opus')
   assert.equal(labels(calls, 'integrate').length, 2)
   assert.equal(result.tickets[0].status, 'done')
+})
+
+const noCalls = (calls) => assert.equal(calls.length, 0)
+
+test('a missing integrationTree returns only an error and calls no agent, even on a rerun', async () => {
+  const { result, calls } = await run(SCRIPT, plan({
+    integrationTree: undefined,
+    done: { '01': { branch: 'gapkit/s-01-a1' } },
+    resume: { '02': { branch: 'gapkit/s-02-a1', attempt: 1, route: route('sonnet', 'medium') } },
+  }), responder())
+  assert.deepEqual(Object.keys(result), ['error'])
+  assert.match(result.error, /integrationTree/)
+  assert.match(result.error, /Nothing ran/)
+  assert.match(result.error, /Integration tree:/)
+  assert.match(result.error, /integration-tree\.md/)
+  noCalls(calls)
+})
+
+for (const bad of ['tree', './tree', 42, '', null, 'C:tree']) {
+  test(`integrationTree ${JSON.stringify(bad)} is rejected the same way`, async () => {
+    const { result, calls } = await run(SCRIPT, plan({ integrationTree: bad }), responder())
+    assert.deepEqual(Object.keys(result), ['error'])
+    assert.match(result.error, /integrationTree/)
+    noCalls(calls)
+  })
+}
+
+for (const ok of ['C:\\r\\tree', 'C:/r/tree']) {
+  test(`a Windows drive path ${ok} is accepted and the run proceeds`, async () => {
+    const { result } = await run(SCRIPT, plan({ integrationTree: ok }), responder())
+    assert.equal(result.tickets[0].status, 'done')
+  })
+}
+
+test('every integrator prompt, including the one after a red-after-merge retry, names the quoted tree', async () => {
+  let n = 0
+  const { calls } = await run(SCRIPT, plan({ integrationTree: '/r/my tree' }), responder({
+    integrate: () => (n++ === 0 ? { status: 'failed', details: 'red' } : undefined),
+  }))
+  const integ = labels(calls, 'integrate')
+  assert.equal(integ.length, 2)
+  for (const c of integ) {
+    assert.match(c.prompt, /Integration tree \(absolute path\): \/r\/my tree/)
+    assert.match(c.prompt, /Run every command there/)
+    assert.ok(c.prompt.includes('cd "/r/my tree" && '))
+    assert.ok(c.prompt.includes('git -C "/r/my tree"'))
+    assert.match(c.prompt, /never change the main checkout/i)
+    assert.match(c.prompt, /file-tool paths.*under \/r\/my tree\//)
+  }
+})
+
+test('every QA prompt names the tree, the run-folder-only output and the port rule', async () => {
+  const { calls } = await run(SCRIPT, plan({ qa: qaPlan }), responder(qaPass))
+  const qas = [...labels(calls, 'qa-api'), ...labels(calls, 'security-audit')]
+  assert.equal(qas.length, 2)
+  for (const c of qas) {
+    assert.match(c.prompt, /checked out in the integration tree "\/r\/tree"/)
+    assert.match(c.prompt, /run every command there/)
+    assert.match(c.prompt, /write output only to the run folder/)
+    assert.match(c.prompt, /file-tool paths under \/r\/tree\//)
+    assert.match(c.prompt, /port already in use is a blocker/)
+    assert.match(c.prompt, /never stop a process you didn't start/)
+  }
+})
+
+test('implementer, reviewer and auditor prompts do not carry the tree path', async () => {
+  const { calls } = await run(SCRIPT, plan(), responder())
+  const others = calls.filter((c) => !/^integrate|^qa|^security/.test(c.opts.label))
+  assert.equal(others.length, 4)
+  for (const c of others) assert.ok(!c.prompt.includes('/r/tree'), c.opts.label)
+})
+
+test('spec and code review run in their own worktree, like the test audit', async () => {
+  const { calls } = await run(SCRIPT, plan(), responder())
+  for (const l of ['spec review', 'code review', 'test audit']) {
+    assert.equal(labels(calls, l)[0].opts.isolation, 'worktree', l)
+  }
 })

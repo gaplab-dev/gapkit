@@ -13,6 +13,7 @@ export const meta = {
 // args (built by the lead from plan.md; see skills/lead/modes/build.md):
 // {
 //   pluginRoot, runDir, lessonsDir, slug, integrationBranch,
+//   integrationTree,                     // required: absolute path of the run's integration tree (shared/integration-tree.md)
 //   commands: { test, typecheck, lint }, baselineSeconds, lean,
 //   maxParallel,                         // optional, default 3
 //   agentPrefix,                         // optional: "gapkit:" when gapkit's agent types are listed in the session
@@ -27,6 +28,16 @@ export const meta = {
 // }
 
 const A = args
+
+// Checked before anything else, so a lead that skips the arg gets an answer instead of empty results.
+const ABSOLUTE = /^(\/|[A-Za-z]:[\\/])/
+if (typeof A.integrationTree !== 'string' || !ABSOLUTE.test(A.integrationTree)) {
+  return {
+    error: `integrationTree must be the absolute path of the run's integration tree; got ${JSON.stringify(A.integrationTree)}. Nothing ran. `
+      + 'Take it from the "Integration tree:" line in state.md; when that says none, create the tree first (integration-tree.md, "Resume").',
+  }
+}
+const TREE = A.integrationTree
 const P = Math.max(1, A.maxParallel || 3)
 const TOP = { model: 'opus', effort: 'high' }
 const LADDER = [{ model: 'haiku', effort: 'low' }, { model: 'sonnet', effort: 'medium' }, TOP]
@@ -156,10 +167,10 @@ async function review(id, branch) {
   // Lean merges the spec check into code review, except on sensitive tickets (routing.md).
   if (!A.lean || t.sensitive) {
     jobs.push(() => agent(header('spec-reviewer', agentFile('spec-reviewer')) + common,
-      { label: `spec review ${id}`, phase: 'Review', schema: REVIEW, ...as('spec-reviewer'), ...t.specReviewer }))
+      { label: `spec review ${id}`, phase: 'Review', schema: REVIEW, isolation: 'worktree', ...as('spec-reviewer'), ...t.specReviewer }))
   }
   jobs.push(() => agent(header('code-reviewer', agentFile('code-reviewer')) + common,
-    { label: `code review ${id}`, phase: 'Review', schema: REVIEW, ...as('code-reviewer'), ...t.codeReviewer }))
+    { label: `code review ${id}`, phase: 'Review', schema: REVIEW, isolation: 'worktree', ...as('code-reviewer'), ...t.codeReviewer }))
   jobs.push(() => agent(header('test-auditor', agentFile('test-auditor')) + common + '\nAudit: ticket',
     { label: `test audit ${id}`, phase: 'Review', schema: REVIEW, isolation: 'worktree', ...as('test-auditor'), ...A.testAuditor }))
   const results = await parallel(jobs)
@@ -246,6 +257,8 @@ async function integrate(result) {
     header('integrator', agentFile('integrator')),
     '',
     `Integration branch: ${A.integrationBranch}`,
+    `Integration tree (absolute path): ${TREE}`,
+    `Run every command there: start each shell call with cd "${TREE}" && … (or use git -C "${TREE}" …), and put file-tool paths under ${TREE}/. Never change the main checkout.`,
     `Ticket branch: ${result.branch}`,
     `Baseline suite duration: ${A.baselineSeconds} seconds`,
   ].join('\n')
@@ -356,7 +369,9 @@ if (merged.length && qaPlanned && !qaNotRun) {
       `Wherever gapkit files say <plugin>, it means ${A.pluginRoot}.`,
       `Run folder (absolute path): ${A.runDir}`,
       `Your lessons file: ${A.lessonsDir}/${q.kind}.md (skip it if it doesn't exist).`,
-      `Code under test: branch ${A.integrationBranch}, changes ${A.integrationBranch} compared with the base it started from.`,
+      `Code under test: branch ${A.integrationBranch}, checked out in the integration tree "${TREE}"; changes compared with the base it started from.`,
+      `Start the app from the tree and run every command there (cd "${TREE}" && …), with file-tool paths under ${TREE}/; write output only to the run folder.`,
+      'A port already in use is a blocker: report it as skipped with the port, and never stop a process you didn\'t start.',
       q.notes ? `Plan notes: ${q.notes}` : '',
     ].filter(Boolean).join('\n')
     const res = await agent(p, { label: q.kind, phase: 'QA', schema: QA, model: q.model, effort: q.effort }).catch(() => null)
