@@ -96,7 +96,7 @@ Gate 1 lists the tools named, each with the one-line ignore the human could add.
 
 ## Resume
 
-Used by `--resume` (`<plugin>/shared/handoff.md`) and by `gapkit:pr-followup`, for a run whose `Integration tree:` line is a path.
+Used by `--resume` (`<plugin>/shared/handoff.md`) and by `gapkit:pr-followup`, for a run whose `Integration tree:` line is a path, or whose `state.md` has no `Integration tree:` line (a legacy run: steps 1 to 3 don't apply, follow "Legacy runs" below).
 
 1. Check that the path exists and that `git worktree list --porcelain` has a `worktree <path>` entry for it. When both hold, use it.
 2. Otherwise run `git worktree prune`, then recreate the tree from the existing branch `gapkit/<slug>` per "Create" steps 2 to 5: check out the existing branch (step 2), record the path (3), copy the local config again (4) and run the setup command (5). Skip step 1: the main checkout's snapshot is the one the run started with. Say in the resume summary that the tree was recreated, and ask for the setup-command approval in that same summary, with the copied paths.

@@ -75,3 +75,12 @@ test('resume and the lead point to the tree sections', () => {
   assert.match(read('shared', 'handoff.md'), /integration-tree\.md`? "Resume"/)
   assert.match(read('skills', 'lead', 'SKILL.md'), /integration-tree\.md`? "Kept trees"/)
 })
+
+// A legacy run (gapkit 0.2.0 or 0.3.x) has no `Integration tree:` line at all, so a resume step
+// gated only on "is a path" never reaches the legacy handling.
+test('resume reaches legacy runs that have no Integration tree line', () => {
+  const step3 = read('shared', 'handoff.md').split('\n').find((l) => l.startsWith('3. '))
+  assert.match(step3, /is a path,? or .*no `Integration tree:` line/)
+  const scope = read('shared', 'integration-tree.md').split('\n').find((l) => l.startsWith('Used by `--resume`'))
+  assert.match(scope, /is a path,? or .*no `Integration tree:` line/)
+})
