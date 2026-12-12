@@ -6,7 +6,7 @@ export const meta = {
     { title: 'Implement', detail: 'test-first, one worktree per attempt' },
     { title: 'Review', detail: 'spec review, code review, test audit' },
     { title: 'Integrate', detail: 'merge in dependency order, full suite' },
-    { title: 'QA', detail: 'qa-api, qa-ui, security-audit as planned' },
+    { title: 'QA', detail: 'qa-api, qa-ui, security-audit as planned, once no ticket is pending' },
   ],
 }
 
@@ -275,7 +275,14 @@ for (const layer of A.layers) {
     if (results[id]) continue
     const deps = A.tickets[id].dependsOn || []
     const unmet = deps.filter((d) => !results[d] || results[d].status !== 'done')
-    if (unmet.length) {
+    // An unmet dependency outside the plan (a ticket the human dropped, say) can never finish, so the
+    // ticket fails and the human is asked about it, instead of being skipped on every rerun.
+    const missing = unmet.filter((d) => !A.tickets[d])
+    if (missing.length) {
+      const list = missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}` : missing[0]
+      results[id] = { id, status: 'failed', reason: `depends on ${list}, which ${missing.length > 1 ? 'are' : 'is'} not in the plan` }
+      log(`Ticket ${id} failed: depends on ${missing.join(', ')}, not in the plan`)
+    } else if (unmet.length) {
       results[id] = { id, status: 'skipped', reason: `waiting on ${unmet.join(', ')}` }
       log(`Ticket ${id} skipped: depends on ${unmet.join(', ')}`)
     } else {
@@ -329,8 +336,18 @@ for (const id of Object.keys(A.tickets)) {
 }
 
 const merged = Object.values(results).filter((r) => r.status === 'done')
+// QA waits until no ticket is pending: a pass over a partial integration branch has to be run again
+// once the pending tickets merge, so it would only double QA's cost. A ticket the human drops leaves
+// the plan's tickets, so it doesn't hold QA back; a ticket that still depends on it fails above and does.
+const pending = Object.values(results).filter((r) => r.status !== 'done')
+  .map((r) => ({ id: r.id, status: r.status }))
+  .sort((a, b) => a.id.localeCompare(b.id))
+const qaPlanned = Boolean(A.qa && A.qa.length)
+const qaNotRun = qaPlanned && pending.length
+  ? { reason: `tickets not done: ${pending.map((t) => `${t.id} (${t.status})`).join(', ')}`, tickets: pending }
+  : null
 const qa = []
-if (merged.length && A.qa && A.qa.length) {
+if (merged.length && qaPlanned && !qaNotRun) {
   // Sequential on purpose: QA starts the app and would collide on ports.
   for (const q of A.qa) {
     const p = [
@@ -355,6 +372,7 @@ return {
   failed: all.filter((r) => r.status === 'failed').map((r) => ({ id: r.id, reason: r.reason, branch: r.branch, attempt: r.attempt, route: r.route })),
   skipped: all.filter((r) => r.status === 'skipped').map((r) => ({ id: r.id, reason: r.reason })),
   qa,
+  qaNotRun,
   suite: lastSuite ? { seconds: lastSuite.suiteSeconds, slowdownPercent: lastSuite.slowdownPercent, slowestTests: lastSuite.slowestTests } : null,
   assumptions: all.flatMap((r) => (r.impl && r.impl.assumptions) || []),
   lessonCandidates: all.flatMap((r) => (r.impl && r.impl.lessonCandidates) || [])
