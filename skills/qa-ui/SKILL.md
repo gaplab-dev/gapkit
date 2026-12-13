@@ -9,7 +9,7 @@ description: "QA a web UI locally with Playwright for visual defects - overlappi
 
 ## Safety
 
-Test **only a locally running app**. Installing Playwright or its browsers is a risky local operation: it must have been approved at Gate 1, or approved by the human now when you run standalone.
+Test **only a locally running app**. Installing Playwright or its browsers is a risky local operation: it must have been approved at Gate 1, or approved by the human now when you run standalone. When your prompt names a working directory, work there. A port already in use is a blocker: report it, and never stop a process you didn't start.
 
 ## Steps
 

@@ -4,6 +4,7 @@ import { run } from './harness.mjs'
 
 const SCRIPT = 'skills/lead/workflows/build.js'
 const route = (model, effort) => ({ model, effort })
+const TREE = '/r/.gapkit/runs/s/tree'
 
 function plan(over = {}) {
   const ticket = (id, extra = {}) => ({
@@ -13,6 +14,7 @@ function plan(over = {}) {
   })
   return {
     pluginRoot: '/p', runDir: '/r', lessonsDir: '/l', slug: 's', integrationBranch: 'gapkit/s',
+    integrationTree: TREE,
     commands: { test: 't', typecheck: 'tc', lint: 'l' }, baselineSeconds: 10, lean: false, maxParallel: 3,
     layers: [['01']], tickets: { '01': ticket('01') },
     testAuditor: route('sonnet', 'medium'), integrator: route('sonnet', 'medium'),
@@ -331,4 +333,107 @@ test('red after merge retries once, one rung up, with the failure as a fix item'
   assert.equal(retry.opts.model, 'opus')
   assert.equal(labels(calls, 'integrate').length, 2)
   assert.equal(result.tickets[0].status, 'done')
+})
+
+const noCalls = (calls) => assert.equal(calls.length, 0)
+
+test('a missing integrationTree returns only an error and calls no agent, even on a rerun', async () => {
+  const { result, calls } = await run(SCRIPT, plan({
+    integrationTree: undefined,
+    done: { '01': { branch: 'gapkit/s-01-a1' } },
+    resume: { '02': { branch: 'gapkit/s-02-a1', attempt: 1, route: route('sonnet', 'medium') } },
+  }), responder())
+  assert.deepEqual(Object.keys(result), ['error'])
+  assert.match(result.error, /integrationTree/)
+  assert.match(result.error, /Nothing ran/)
+  assert.match(result.error, /Integration tree:/)
+  assert.match(result.error, /integration-tree\.md/)
+  noCalls(calls)
+})
+
+// The tree has one home, .gapkit/runs/<slug>/tree: the repo root, another run's tree or any other
+// folder would put the integrator's merge and reset --hard somewhere else.
+for (const bad of ['tree', './tree', 42, '', null, 'C:tree', '/r', '/r/tree', '/r/s/tree',
+  '/r/.gapkit/runs/other/tree', '/r/.gapkit/runs/s-r2/tree', '/r/.gapkit/runs/s/tree/sub',
+  // Backslashes would pass a separator-blind check, then fail the guard: git prints forward slashes.
+  'C:\\r\\.gapkit\\runs\\s\\tree', 'C:/r\\.gapkit\\runs\\s\\tree']) {
+  test(`integrationTree ${JSON.stringify(bad)} is rejected the same way`, async () => {
+    const { result, calls } = await run(SCRIPT, plan({ integrationTree: bad }), responder())
+    assert.deepEqual(Object.keys(result), ['error'])
+    assert.match(result.error, /integrationTree/)
+    noCalls(calls)
+  })
+}
+
+test('without a slug no tree location can be checked, so the run is rejected', async () => {
+  const { result, calls } = await run(SCRIPT, plan({ slug: undefined }), responder())
+  assert.deepEqual(Object.keys(result), ['error'])
+  noCalls(calls)
+})
+
+for (const ok of ['C:/r/.gapkit/runs/s/tree', '/r/my repo/.gapkit/runs/s/tree']) {
+  test(`the run's tree at ${ok} is accepted and the run proceeds`, async () => {
+    const { result } = await run(SCRIPT, plan({ integrationTree: ok }), responder())
+    assert.equal(result.tickets[0].status, 'done')
+  })
+}
+
+// A folder that isn't a registered worktree resolves to the main checkout, so the branch check alone
+// would let a merge or reset --hard land there whenever the main checkout is on that branch.
+test('every integrator prompt, including the one after a red-after-merge retry, names the quoted tree and guards writes', async () => {
+  const tree = '/r/my repo/.gapkit/runs/s/tree'
+  let n = 0
+  const { calls } = await run(SCRIPT, plan({ integrationTree: tree }), responder({
+    integrate: () => (n++ === 0 ? { status: 'failed', details: 'red' } : undefined),
+  }))
+  const integ = labels(calls, 'integrate')
+  assert.equal(integ.length, 2)
+  for (const c of integ) {
+    assert.ok(c.prompt.includes(`Integration tree (absolute path): ${tree}`))
+    assert.match(c.prompt, /Run every command there/)
+    assert.ok(c.prompt.includes(`cd "${tree}" && `))
+    assert.ok(c.prompt.includes(`test "$(git rev-parse --show-toplevel)" = "${tree}"`))
+    assert.ok(c.prompt.includes('test "$(git branch --show-current)" = "gapkit/s"'))
+    assert.ok(!c.prompt.includes('git -C'), 'git -C skips the guard')
+    assert.match(c.prompt, /never change the main checkout/i)
+    assert.ok(c.prompt.includes(`file-tool paths under ${tree}/`))
+  }
+})
+
+test('integrator and QA prompts forbid reading git-ignored files in the tree', async () => {
+  const { calls } = await run(SCRIPT, plan({ qa: qaPlan }), responder(qaPass))
+  const inTree = [...labels(calls, 'integrate'), ...labels(calls, 'qa-api'), ...labels(calls, 'security-audit')]
+  assert.equal(inTree.length, 3)
+  for (const c of inTree) {
+    assert.match(c.prompt, /never read, print or search git-ignored files in the tree/i, c.opts.label)
+    assert.match(c.prompt, /git check-ignore/, c.opts.label)
+  }
+})
+
+test('every QA prompt names the tree, the run-folder-only output and the port rule', async () => {
+  const { calls } = await run(SCRIPT, plan({ qa: qaPlan }), responder(qaPass))
+  const qas = [...labels(calls, 'qa-api'), ...labels(calls, 'security-audit')]
+  assert.equal(qas.length, 2)
+  for (const c of qas) {
+    assert.ok(c.prompt.includes(`checked out in the integration tree "${TREE}"`))
+    assert.match(c.prompt, /run every command there/)
+    assert.match(c.prompt, /write output only to the run folder/)
+    assert.ok(c.prompt.includes(`file-tool paths under ${TREE}/`))
+    assert.match(c.prompt, /port already in use is a blocker/)
+    assert.match(c.prompt, /never stop a process you didn't start/)
+  }
+})
+
+test('implementer, reviewer and auditor prompts do not carry the tree path', async () => {
+  const { calls } = await run(SCRIPT, plan(), responder())
+  const others = calls.filter((c) => !/^integrate|^qa|^security/.test(c.opts.label))
+  assert.equal(others.length, 4)
+  for (const c of others) assert.ok(!c.prompt.includes(TREE), c.opts.label)
+})
+
+test('spec and code review run in their own worktree, like the test audit', async () => {
+  const { calls } = await run(SCRIPT, plan(), responder())
+  for (const l of ['spec review', 'code review', 'test audit']) {
+    assert.equal(labels(calls, l)[0].opts.isolation, 'worktree', l)
+  }
 })

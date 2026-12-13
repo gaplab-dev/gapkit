@@ -17,7 +17,7 @@ Intake: $ARGUMENTS
 
 1. **Check the engine.** Most modes run a gapkit workflow through Claude Code's Workflow tool; running the workflows named in the mode files is part of this skill's instructions. If the tool isn't available in this session, tell the human: follow-up mode and the build fast path still work, other modes stop here.
 
-2. **Read your lessons**: `.gapkit/lessons/lead.md` at the repo root, if it exists.
+2. **Read your lessons**: `.gapkit/lessons/lead.md` at the repo root, if it exists. Then check for kept integration trees of finished PRs, per `<plugin>/shared/integration-tree.md` "Kept trees" (b).
 
    **Resuming?** When the intake is `--resume <slug>`, follow the resume steps in `<plugin>/shared/handoff.md` (this session's ID is `${CLAUDE_SESSION_ID}`) and skip to step 7 at the run's next step.
 
@@ -57,4 +57,4 @@ The run is complete when the mode file's last step is done, the lessons and repo
 
 ## Repo rules
 
-Collected once per run with `<plugin>/shared/repo-rules.md`, which lists every item with its default, and recorded in `plan.md` with sources. The ones the lead itself acts on: test, typecheck and lint commands and their services; the base branch; the issue tracker; extra sensitive areas; items that need human sign-off; branch, commit and PR conventions; the language for outgoing text.
+Collected once per run with `<plugin>/shared/repo-rules.md`, which lists every item with its default, and recorded in `plan.md` with sources. The ones the lead itself acts on: test, typecheck and lint commands and their services; the base branch; the issue tracker; the git-ignored files a fresh worktree needs and the setup command for one (the integration tree); extra sensitive areas; items that need human sign-off; branch, commit and PR conventions; the language for outgoing text.

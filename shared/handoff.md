@@ -16,7 +16,7 @@ Every update sets `Updated:` and rewrites **Next step** as one action a fresh se
 
 1. Read `.gapkit/runs/<slug>/state.md`, then `spec.md`, `plan.md`, the tickets and `assumptions.md`.
 2. Set `Session:` to the current session. A `pr-open` run continues in follow-up mode and keeps its status; any other run gets `Status: active`.
-3. Check the branches `state.md` names still exist; report any that don't.
+3. Check the branches `state.md` names still exist; report any that don't. When `Integration tree:` is a path, or `state.md` has no `Integration tree:` line (a legacy run), check the tree per `<plugin>/shared/integration-tree.md` "Resume": recreate it when missing, and handle a legacy run as that section says.
 4. Continue from **Next step** in the mode file for `Mode:`. For the workflow phase, pass the done tickets as `done`, so finished work isn't redone.
 5. Tell the human, in two or three lines, where the run stands and what happens next.
 

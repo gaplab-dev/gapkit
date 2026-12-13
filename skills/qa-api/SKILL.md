@@ -9,7 +9,7 @@ description: "QA an HTTP API against a local server - property-based tests from 
 
 ## Safety
 
-Test **only a local server**: `localhost`, `127.0.0.1`, or a local container. Before the first request, confirm the base URL is local; if it isn't, stop and report. Installing a tool (Schemathesis, a test runner) is a risky local operation: it must have been approved at Gate 1, or approved by the human now when you run standalone.
+Test **only a local server**: `localhost`, `127.0.0.1`, or a local container. Before the first request, confirm the base URL is local; if it isn't, stop and report. Installing a tool (Schemathesis, a test runner) is a risky local operation: it must have been approved at Gate 1, or approved by the human now when you run standalone. When your prompt names a working directory, work there. A port already in use is a blocker: report it, and never stop a process you didn't start.
 
 ## Steps
 

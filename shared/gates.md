@@ -18,9 +18,9 @@ Shown after the spec, design, tickets, plan, devil's advocate pass and preflight
 
 5. **Graph**: which tickets run in parallel, which in sequence; max parallel tickets.
 6. **Devil's advocate**: each objection and the lead's response (accepted and changed, or rejected and why).
-7. **Preflight**: baseline test/typecheck/lint result, suite duration, problems the `test-auditor` found in existing tests (reported, not fixed).
+7. **Preflight**: baseline test/typecheck/lint result in the integration tree, suite duration, problems the `test-auditor` found in existing tests (reported, not fixed). The integration tree's path, the repo's tools that would also see it from the main checkout, each with the one-line ignore the human could add, and the upward-lookup note when it applies (`<plugin>/shared/integration-tree.md` "Where it goes" and "Working in the tree").
 8. **QA plan**: which of `qa-api`, `qa-ui`, `security-audit` will run and why.
-9. **Risky local operations** that need approval (dependency installs, heavy builds, deletes), and the test services started in preflight.
+9. **Risky local operations** that need approval (dependency installs, heavy builds, deletes), including the setup command run in the integration tree, and the test services started in preflight.
 10. **Cost**: estimated number of agents and how many run on opus (or fable).
 11. **Lean cuts**, when `--lean` is on: each cut, so the human can restore it. Or, for a plan over ~15 agents without `--lean`: a one-line suggestion to switch, with the estimated saving.
 12. **Repo rules used**: the items from `repo-rules.md` and their sources.
@@ -36,9 +36,9 @@ The build fast path uses a short Gate 1 instead, described in `<plugin>/skills/l
 Shown after the run finishes and blockers are resolved. The message holds:
 
 1. **What was done**: tickets with their final status, the local branch, test and QA results, and the result of catching up with the base branch.
-2. **Outgoing actions**, numbered, each with its exact target and content summary: push branch X, open a PR with body Y (or one PR per layer, when offered), comment on ticket Z, create ticket W, post the report to V, propose lesson L to gapkit (with the full text, see `lessons.md`).
+2. **Outgoing actions**, numbered, each with its exact target and content summary: push branch X, open a PR with body Y (or one PR per layer, when offered), comment on ticket Z, create ticket W, post the report to V, propose lesson L to gapkit (with the full text, see `lessons.md`). Local actions on the integration tree join the same numbered list, per `integration-tree.md` "At Gate 2": without a PR, removing the tree and, when the main checkout is clean, checking the branch out there afterwards; with a PR, neither, and the message gives the tree's path instead. The run's attempt branches and their worktrees are deleted at the end of Gate 2 without asking, so they are not an action to approve; the message lists the unmerged ones and any worktree left alone.
 3. **Assumptions** made during the run (from `assumptions.md`).
-4. **Findings**: suite slowdown over 20% with the slowest tests, QA findings not fixed, anything else the human should know.
+4. **Findings**: suite slowdown over 20% with the slowest tests, QA findings not fixed, a change in the main checkout since preflight (the outcome check in `integration-tree.md` "At Gate 2"), anything else the human should know.
 5. **New lessons**, one line each.
 
 The human approves actions by number. Run only the approved ones, each as its own command or tool call; drop the rest. The human may also reject lessons by number; delete those.
