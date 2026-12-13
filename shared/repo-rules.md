@@ -22,7 +22,7 @@ gapkit skills carry the general process. Everything specific to one repo comes f
 | Design and product docs (specs, PRD, decision logs) | None |
 | Items that need human sign-off before changing (e.g. a "proposed" or "open" status label) | None |
 | Branch naming, commit and PR conventions | Conventional Commits; branch `gapkit/<slug>` |
-| Language for outgoing text | English |
+| Language for outgoing text (applies to template text too) | English |
 
 When an item matters for the plan and has no source and no safe default, it becomes a class A grill question (see `blockers.md` for the classes).
 

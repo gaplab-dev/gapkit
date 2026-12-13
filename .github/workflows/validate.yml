@@ -21,3 +21,17 @@ jobs:
       - run: npx -y @anthropic-ai/claude-code plugin validate .
       # Workflow scripts against mocked agents, and the context hook.
       - run: node --test --test-timeout=10000 'tests/*.test.mjs'
+
+  # The hooks and tests spawn bash and git, so run the suite on Windows with Git Bash too.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test --test-timeout=60000 'tests/*.test.mjs'
