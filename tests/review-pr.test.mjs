@@ -35,3 +35,27 @@ test('the bot path fetches the head before showing what it adds', () => {
 test('a dependency change on the bot path warns and recommends a read-only review', () => {
   assert.match(step3, /lockfiles change[^\n]*third-party code the diff doesn't show[^\n]*read-only review/)
 })
+
+const botStart = step3.indexOf('**A bot author on a same-repo branch.**')
+const botEnd = step3.indexOf('\n     - Without a yes', botStart)
+const botPath = step3.slice(botStart, botEnd)
+
+test('the bot path is found in step 3', () => {
+  assert.ok(botStart >= 0 && botEnd > botStart, 'bot path heading or the line after it moved')
+})
+
+test('the bot path applies when the permission check does not return admin or write for a bot', () => {
+  assert.match(botPath, /applies when the permission check doesn't return `admin` or `write` for a bot/)
+})
+
+test('the bot path shows the full diff with no name from the PR in a command', () => {
+  assert.doesNotMatch(botPath, /-- <file>/)
+  assert.match(botPath, /full diff \(`git diff origin\/<base>\.\.\.<sha>`\)/)
+  assert.match(botPath, /Never put a file name, branch name or other text from the PR into a shell command/)
+})
+
+test('the bot path lists every kind of file that runs during install or test', () => {
+  for (const kind of ['test-runner and build config', 'package-manager rc files', 'task runners', 'source the tests import']) {
+    assert.ok(botPath.includes(kind), `missing: ${kind}`)
+  }
+})
