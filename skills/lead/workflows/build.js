@@ -13,7 +13,7 @@ export const meta = {
 // args (built by the lead from plan.md; see skills/lead/modes/build.md):
 // {
 //   pluginRoot, runDir, lessonsDir, slug, integrationBranch,
-//   integrationTree,                     // required: absolute path of the run's integration tree (shared/integration-tree.md)
+//   integrationTree,                     // required: absolute path of the run's integration tree, .gapkit/runs/<slug>/tree (shared/integration-tree.md)
 //   commands: { test, typecheck, lint }, baselineSeconds, lean,
 //   maxParallel,                         // optional, default 3
 //   agentPrefix,                         // optional: "gapkit:" when gapkit's agent types are listed in the session
@@ -30,14 +30,22 @@ export const meta = {
 const A = args
 
 // Checked before anything else, so a lead that skips the arg gets an answer instead of empty results.
+// The location check matters as much as the arg: the integrator merges and resets --hard wherever
+// the path points, and git resolves a folder that isn't a worktree to the repo around it.
 const ABSOLUTE = /^(\/|[A-Za-z]:[\\/])/
-if (typeof A.integrationTree !== 'string' || !ABSOLUTE.test(A.integrationTree)) {
+// A slug is kebab-case (shared/workspace.md), so it needs no escaping inside the pattern.
+const RUN_TREE = typeof A.slug === 'string' && A.slug
+  ? new RegExp(`[\\\\/]\\.gapkit[\\\\/]runs[\\\\/]${A.slug}[\\\\/]tree$`)
+  : null
+if (typeof A.integrationTree !== 'string' || !ABSOLUTE.test(A.integrationTree) || !RUN_TREE || !RUN_TREE.test(A.integrationTree)) {
   return {
-    error: `integrationTree must be the absolute path of the run's integration tree; got ${JSON.stringify(A.integrationTree)}. Nothing ran. `
+    error: `integrationTree must be the absolute path of the run's integration tree, ending in .gapkit/runs/${A.slug}/tree; got ${JSON.stringify(A.integrationTree)}. Nothing ran. `
       + 'Take it from the "Integration tree:" line in state.md; when that says none, create the tree first (integration-tree.md, "Resume").',
   }
 }
 const TREE = A.integrationTree
+const DO_NOT_READ = 'Never read, print or search git-ignored files in the tree: they may hold secrets copied from the main checkout. '
+  + 'When unsure whether a file is ignored, check with git check-ignore; git grep and git ls-files leave ignored files out.'
 const P = Math.max(1, A.maxParallel || 3)
 const TOP = { model: 'opus', effort: 'high' }
 const LADDER = [{ model: 'haiku', effort: 'low' }, { model: 'sonnet', effort: 'medium' }, TOP]
@@ -258,7 +266,9 @@ async function integrate(result) {
     '',
     `Integration branch: ${A.integrationBranch}`,
     `Integration tree (absolute path): ${TREE}`,
-    `Run every command there: start each shell call with cd "${TREE}" && … (or use git -C "${TREE}" …), and put file-tool paths under ${TREE}/. Never change the main checkout.`,
+    `Run every command there: start each shell call with cd "${TREE}" && …, and put file-tool paths under ${TREE}/. Never change the main checkout.`,
+    `Every write (merge, merge --abort, conflict commit, reset --hard) runs in the same call as this guard, which proves git sees the tree and not the repo around it: cd "${TREE}" && test "$(git rev-parse --show-toplevel)" = "${TREE}" && test "$(git branch --show-current)" = "${A.integrationBranch}" && …`,
+    DO_NOT_READ,
     `Ticket branch: ${result.branch}`,
     `Baseline suite duration: ${A.baselineSeconds} seconds`,
   ].join('\n')
@@ -371,6 +381,7 @@ if (merged.length && qaPlanned && !qaNotRun) {
       `Your lessons file: ${A.lessonsDir}/${q.kind}.md (skip it if it doesn't exist).`,
       `Code under test: branch ${A.integrationBranch}, checked out in the integration tree "${TREE}"; changes compared with the base it started from.`,
       `Start the app from the tree and run every command there (cd "${TREE}" && …), with file-tool paths under ${TREE}/; write output only to the run folder.`,
+      DO_NOT_READ,
       'A port already in use is a blocker: report it as skipped with the port, and never stop a process you didn\'t start.',
       q.notes ? `Plan notes: ${q.notes}` : '',
     ].filter(Boolean).join('\n')

@@ -7,7 +7,7 @@ You audit tests against `<plugin>/shared/test-hygiene.md`. Wherever these files 
 
 Your prompt says which audit:
 
-- **Preflight**: the repo's existing suite, in the integration tree your prompt names. Each shell call starts elsewhere, so run every command as `cd <tree> && …`; then the suite's output stays out of the human's checkout. Report problems; change nothing.
+- **Preflight**: the repo's existing suite, in the integration tree your prompt names. Each shell call starts elsewhere, so run every command as `cd "<tree>" && …`; then the suite's output stays out of the human's checkout. Never read, print or search git-ignored files in the tree: they may hold secrets copied from the main checkout; when unsure, check with `git check-ignore`. Report problems; change nothing.
 - **Ticket**: the tests added or changed in a diff range. Report problems for the implementer to fix.
 
 ## Steps

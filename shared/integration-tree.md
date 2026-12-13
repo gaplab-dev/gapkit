@@ -28,10 +28,12 @@ Gate 1 lists the tools named, each with the one-line ignore the human could add.
    - `HEAD` isn't the tip of the base branch (`git rev-parse HEAD` differs from `git rev-parse <base branch>`): say so, and ask whether to start from `HEAD` or from the base branch. The answer is `<start>` in step 2.
 2. **The worktree.**
    - At a fresh preflight, first check `git rev-parse --verify --quiet refs/heads/gapkit/<slug>`. When the branch exists, that is a class A question (`<plugin>/shared/blockers.md`): pick a new slug, or reuse the branch with its commits. Never reuse it silently.
+   - Also at a fresh preflight, refuse a slug that collides with another run's: it is another run's slug plus `-NN-aN`, `-r<n>` or `-debug`, or another run's slug is this slug plus one of those. Other runs are the folders in `.gapkit/runs/` and the names under `refs/heads/gapkit/` (`git for-each-ref --format='%(refname:lstrip=2)' refs/heads/gapkit/`). Those suffixes name attempt and debug branches, which are deleted without asking ("At Gate 2", debug mode), so a colliding run's branch could go with them. Pick another slug and tell the human why.
    - Create it: `git worktree add -b gapkit/<slug> "<tree>" <start>`.
    - Only when resuming a run, in `pr-followup`, or when the human chose to reuse the branch, check out the existing branch instead: `git worktree add "<tree>" gapkit/<slug>`.
+   - **A standalone run** (a `<date>-pr-<n>` run that `gapkit:pr-followup` made for a PR no lead run opened) has no `gapkit/<slug>`: its tree holds the PR's head branch, `git worktree add "<tree>" <PR branch>`, and its `state.md` records that branch on the `Integration branch:` line. Wherever this file means the branch in the tree, such a run uses that branch; its attempt branches keep the `gapkit/<slug>-r<n>` names.
    - When git says the branch is already checked out elsewhere, ask the human to switch that checkout to another branch, or stop. Never switch the main checkout yourself.
-3. **Record the path**: `Integration tree: <absolute path>` in `state.md` and `plan.md`.
+3. **Record the path**: `Integration tree: <absolute path>` in `state.md`, and in `plan.md` when the run has one (the fast path and a standalone run have none). Record it as `git -C "<tree>" rev-parse --show-toplevel` prints it right after step 2, so the guard in "Working in the tree" compares like with like: git prints forward slashes and resolves symlinks.
 4. **Copy local config**: the git-ignored files the suite or the app needs, such as `.env`.
    - The list comes from the repo's `.worktreeinclude` when it has one (Claude Code's format: gitignore syntax; only files that match it and that git ignores). Run this in the main checkout's root. It keeps git-ignored matches only, and leaves out paths inside dependency, build and tool folders, whose files belong to packages, not to the repo:
 
@@ -59,7 +61,8 @@ Gate 1 lists the tools named, each with the one-line ignore the human could add.
 ## Working in the tree
 
 - **The lead** runs tree commands as `git -C "<tree>" …` or in a subshell, `(cd "<tree>" && …)`, never with a bare `cd`. The tree sits inside the session's working directory, so a bare `cd` carries over to later calls, and a later `git status`, merge or Workflow call would run in the tree by mistake. File edits use absolute paths under `<tree>`.
-- **Subagents that work in the tree** (the integrator, QA, the preflight `test-auditor`) start each shell call in the main checkout. Their prompt names the tree, and they run `cd "<tree>" && …` in every command.
+- **Writes are guarded.** A `<tree>` folder that isn't a registered worktree (a leftover after "Removal", a wrong path) makes git act on the main checkout around it. So every git write the lead makes in the tree (commit, merge, reset, checkout) runs in one call after the integrator's guard: `(cd "<tree>" && test "$(git rev-parse --show-toplevel)" = "<tree>" && test "$(git branch --show-current)" = "<branch in the tree>" && git …)`. When the guard fails, write nothing and check the tree per "Resume".
+- **Subagents that work in the tree** (the integrator, QA, the preflight `test-auditor`) start each shell call in the main checkout. Their prompt names the tree, and they run `cd "<tree>" && …` in every command. They never read, print or search the tree's git-ignored files, which may hold copied secrets, and check with `git check-ignore` when unsure.
 - `.gapkit/` is git-ignored, so it isn't in the tree: reach run files by their absolute path.
 - **Upward lookup**: Node, Bun and TypeScript resolve modules by walking up parent folders. With the setup command `none` in a JavaScript repo, the tree resolves the main checkout's `node_modules`, so its tests run against the human's dependencies, not the branch's. Say so at Gate 1 when it applies.
 
@@ -72,28 +75,30 @@ Gate 1 lists the tools named, each with the one-line ignore the human could add.
 - **With a PR.** Neither action is offered. The tree is kept until the PR is merged or closed. The message gives the tree's path and says that `gapkit/<slug>` can't be checked out in the main checkout while the tree is kept; the work can be looked at in the tree.
 - **Pushing** doesn't change: local `gapkit/<slug>`, pushed under the repo's branch naming convention when it has one.
 - **Attempt branches** (`gapkit/<slug>-NN-aN` for ticket attempts, `gapkit/<slug>-r<n>` for follow-up rounds) and their worktrees are deleted at the end of Gate 2, after the approved actions, without asking. Their work is committed on the branches, which go too. Steps 1, 2 and 4 run while preparing the Gate 2 message; step 3 runs last.
-  1. Select them by exact regex. A glob such as `gapkit/<slug>-*` would also match another run whose slug starts with this one, and nobody confirms this deletion. `<slug>` is kebab-case, so it is safe inside the regex.
+  1. Select them by exact regex, from the main checkout's root. A glob such as `gapkit/<slug>-*` would also match another run whose slug starts with this one, and nobody confirms this deletion. `<slug>` is kebab-case, so it is safe inside the regex. Leave out every branch named on another run's `Integration branch:` line: an older run's slug can still collide with this one's attempt names ("Create" step 2 refuses new collisions only).
 
      ```sh
+     sed -n 's/^Integration branch:[[:space:]]*\([^[:space:]]*\).*/\1/p' .gapkit/runs/*/state.md > "<run>/run-branches.txt"
      git for-each-ref --format='%(refname:lstrip=2)' refs/heads/gapkit/ \
-       | grep -E '^gapkit/<slug>-([0-9]{2}-a[0-9]+|r[0-9]+)$' > "<run>/attempts.txt"
+       | grep -E '^gapkit/<slug>-([0-9]{2}-a[0-9]+|r[0-9]+)$' \
+       | grep -vFx -f "<run>/run-branches.txt" > "<run>/attempts.txt"
      ```
 
      `%(refname:lstrip=2)` gives the full name; `%(refname:short)` can come back shortened or prefixed when names are ambiguous.
-  2. List the unmerged ones in the Gate 2 message, so the human knows what goes: `git branch --no-merged gapkit/<slug> --format='%(refname:lstrip=2)' | grep -Fx -f "<run>/attempts.txt"`.
-  3. Find their worktrees, then remove each with `git worktree remove --force "<path>"`:
+  2. List the unmerged ones in the Gate 2 message, so the human knows what goes. Compare against the branch the tree holds, which is `gapkit/<slug>` in a lead run and the PR branch in a standalone run: first `git -C "<tree>" branch --show-current`. When that fails or prints nothing, stop: delete nothing, and tell the human the attempt branches stay because the tree's branch couldn't be read. Otherwise, with that branch as `<branch>`: `git branch --no-merged "<branch>" --format='%(refname:lstrip=2)' | grep -Fx -f "<run>/attempts.txt"`.
+  3. Find their worktrees, then remove each with `git worktree remove --force "<path>"`. A worktree at `.gapkit/runs/*/tree` is some run's integration tree, never an attempt's, so the filter leaves it out; git then refuses to delete its branch below, and you tell the human which branch stayed and why.
 
      ```sh
      git worktree list --porcelain | awk -v list="<run>/attempts.txt" '
        BEGIN { while ((getline b < list) > 0) want["refs/heads/" b] = 1 }
        /^worktree / { path = substr($0, 10) }
-       /^branch / && (substr($0, 8) in want) { print path }'
+       /^branch / && (substr($0, 8) in want) && path !~ /\/\.gapkit\/runs\/[^\/]+\/tree$/ { print path }'
      ```
 
      Then `git branch -D` each selected branch. Remove the worktrees first: git refuses to delete a branch that a worktree still has checked out.
   4. Detached worktrees (a `detached` line in `git worktree list --porcelain`), such as test-audit trees, may be the run's too, but no branch identifies them: list them in the Gate 2 message and leave them alone. Worktrees on other branches, the main checkout and the integration tree included, are not part of this cleanup.
 
-  The gate hook doesn't see `git branch -D` or `git worktree remove`: they are local, so nothing asks before they run. The regex is the only guard.
+  The gate hook doesn't see `git branch -D` or `git worktree remove`: they are local, so nothing asks before they run. The regex and these filters are the only guard.
 
 ## Removal
 
@@ -107,22 +112,23 @@ Gate 1 lists the tools named, each with the one-line ignore the human could add.
 Used by `--resume` (`<plugin>/shared/handoff.md`) and by `gapkit:pr-followup`, for a run whose `Integration tree:` line is a path, or whose `state.md` has no `Integration tree:` line (a legacy run: steps 1 to 3 don't apply, follow "Legacy runs" below).
 
 1. Check that the path exists and that `git worktree list --porcelain` has a `worktree <path>` entry for it. When both hold, use it.
-2. Otherwise run `git worktree prune`, then recreate the tree from the existing branch `gapkit/<slug>` per "Create" steps 2 to 5: check out the existing branch (step 2), record the path (3), copy the local config again (4) and run the setup command (5). Skip step 1: the main checkout's snapshot is the one the run started with. Say in the resume summary that the tree was recreated, and ask for the setup-command approval in that same summary, with the copied paths.
-3. When the branch `gapkit/<slug>` is gone too, report it as a missing branch (`handoff.md` resume step 3); don't invent one.
+2. Otherwise run `git worktree prune`, then recreate the tree from the existing branch per "Create" steps 2 to 5: check out the existing branch (step 2), record the path (3), copy the local config again (4) and run the setup command (5). That branch is `gapkit/<slug>`, or in a standalone run the one on its `Integration branch:` line. Skip step 1: the main checkout's snapshot is the one the run started with. Say in the resume summary that the tree was recreated, and ask for the setup-command approval in that same summary, with the copied paths.
+3. When that branch is gone too, report it as a missing branch (`handoff.md` resume step 3); don't invent one.
 
 **Legacy runs** (made by gapkit 0.2.0 or 0.3.x) have no `Integration tree:` line, and `gapkit/<slug>` is usually checked out in the main checkout, where "Create" step 2 would fail. When the main checkout is clean (`git status --porcelain` is empty), offer to switch it back to the base branch, then create the tree. When it isn't clean, ask the human what to do; never switch it yourself without that answer. Write the new `Integration tree:` line into `state.md` after the tree exists.
 
 ## Kept trees
 
-A tree kept for an open PR ("At Gate 2", "With a PR") is removed when the PR is merged or closed. Two triggers, both ending in the same close.
+A tree kept for an open PR ("At Gate 2", "With a PR") is removed when the PR is merged or closed. Two triggers, both ending in the close below, which is described here only.
 
-- **(a) `gapkit:pr-followup`** finds the PR merged or closed: it offers to remove the integration tree and the local branch `gapkit/<slug>`, then closes the run (`Status: done`, follow-up section in `report.md`).
-- **(b) At the start of every lead run**, check each run whose `state.md` has `Status: pr-open` and an `Integration tree:` other than `none`. The check is read-only, a PR state lookup: the tracker tool in that run's `plan.md`, else `gh pr view <n> --json state`. For a PR that is merged or closed, make a one-line offer, for example "PR 15 of run `<slug>` is merged: remove its tree and branch and close the run?". On a yes, run the same close as (a).
+- **(a) `gapkit:pr-followup`** finds the PR merged or closed: it offers the close.
+- **(b) At the start of every lead run**, check each run whose `state.md` has `Status: pr-open` and an `Integration tree:` other than `none`. The check is read-only, a PR state lookup: the tracker tool in that run's `plan.md`, else `gh pr view <n> --json state`. For a PR that is merged or closed, make a one-line offer, for example "PR 15 of run `<slug>` is merged: remove its tree and branch and close the run?". On a yes, run the close.
 
-The close, for both triggers:
+The close:
 
-1. Remove the tree per "Removal".
-2. Delete the local branch `gapkit/<slug>`: `git branch -d`, and `git branch -D` only when the PR was merged (a squash merge leaves the branch looking unmerged) or the human says so. After a closed, unmerged PR, name what is on the branch first.
-3. Write the report (`pr-followup` step 9), set `Status: done` in `state.md`.
+1. Read the branch the tree holds: `git -C "<tree>" branch --show-current` (`gapkit/<slug>` in a lead run, the PR branch in a standalone run). When that fails or prints nothing, skip step 3 and tell the human no branch was deleted.
+2. Remove the tree per "Removal".
+3. Delete that branch: `git branch -d`, and `git branch -D` only when the PR was merged (a squash merge leaves the branch looking unmerged) or the human says so. After a closed, unmerged PR, name what is on the branch first.
+4. Append a **Follow-up** section to the run's `report.md` (from `<plugin>/shared/templates/report.md` when the run has none, as a standalone run doesn't): the rounds recorded in `state.md`, their items and lessons. Set `Status: done` in `state.md`, and tell the human in two lines.
 
 Neither trigger removes anything without the human's yes. While a tree is kept, the isolated services of the run stop at Gate 2 all the same: the tree stays, the processes don't.

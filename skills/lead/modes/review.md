@@ -17,7 +17,7 @@ From a PR or branch to a posted review. The review itself follows `gapkit:review
    - that it runs as a subagent: do steps 1 to 10 and 12, skip step 9 (the lead runs the second reader) and step 11 (posting is the lead's Gate 2), and report the draft path, the verdict and the SHA;
    - its lessons file, `.gapkit/lessons/review-pr.md`.
 
-   When a second reader runs, spawn it in the same message: a `code-reviewer` given only the diff range and the PR text, asked for reasons to request changes.
+   When a second reader runs, spawn it in the same message: a `code-reviewer` with the Agent tool's `isolation: "worktree"`, given only the diff range and the PR text, asked for reasons to request changes. Without the isolation, its `git checkout --detach` would put the human's main checkout on the PR's code.
 5. **Fold in the second reader.** Send the review agent (continuing it with SendMessage) the second reader's findings that the draft doesn't already cover. It reproduces each one, adds what holds to the draft, and drops the rest. When the agent can't be continued, check those findings by reading and mark them "read, not run".
 6. **Check the draft** against review-pr's completion rule: a verdict and a SHA, and every finding with its file and line, what was tried and the result. The review worktree must be gone. Challenge weak findings as a peer (`peer.md`); disagreements go to the human with the draft.
 7. **Gate 2** per `gates.md`: the draft as it would be posted, the verdict, and the posting action. Follow review-pr step 11: check the head first, and use `COMMENT` on the human's own PR. Post only on approval.

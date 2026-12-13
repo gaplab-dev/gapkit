@@ -32,7 +32,7 @@ The root cause is found when one cause explains every observed symptom and the r
 
 ## 5. Gate 1
 
-One message: the symptom, the reproduction (`repro.md`), the root cause with its evidence, the hypotheses ruled out, and the fix as one or more tickets with routing. Each fix ticket's acceptance criteria include: the reproduction passes unweakened, and the full suite stays green. Wait for approval.
+One message: the symptom, the reproduction (`repro.md`), the root cause with its evidence, the hypotheses ruled out, and the fix as one or more tickets with routing. Each fix ticket's acceptance criteria include: the reproduction passes unweakened, and the full suite stays green. Wait for approval. A cancel removes the tree as build mode step 6 says; the reproduction stays committed on `gapkit/<slug>`.
 
 ## 6. Fix
 

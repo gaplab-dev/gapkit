@@ -11,9 +11,9 @@ You work one **round**: everything new on the PR since the last round, triaged, 
 
 ## Steps
 
-1. **Find the PR.** From the human's words; else the `PR:` lines of `.gapkit/runs/*/state.md` for runs with `Status: pr-open` (a single match is the PR); else the PR for the current branch; else ask. Use the repo's tracker tool (`<plugin>/shared/repo-rules.md`).
+1. **Find the PR.** From the human's words; else the `PR:` lines of `.gapkit/runs/*/state.md` for runs with `Status: pr-open` (a single match is the PR; with several, ask the human which); else the PR for the current branch; else ask. Use the repo's tracker tool (`<plugin>/shared/repo-rules.md`).
 
-2. **Find or create the run.** Look for a `state.md` under `.gapkit/runs/` whose `PR:` line names this PR. When one exists, read it with its `spec.md`, tickets and `assumptions.md`; this PR came from a lead run. Otherwise create `.gapkit/runs/<date>-pr-<number>/` per `<plugin>/shared/workspace.md`, with `state.md` from `<plugin>/shared/templates/state.md` (`Mode: followup`, `Status: pr-open`, `PR:` set). Set `Session:` to the current session, so gapkit's gate hook covers this round (`<plugin>/shared/gates.md`), and `Phase: follow-up`.
+2. **Find or create the run.** Look for a `state.md` under `.gapkit/runs/` whose `PR:` line names this PR. When one exists, read it with its `spec.md`, tickets and `assumptions.md`; this PR came from a lead run. Otherwise create `.gapkit/runs/<date>-pr-<number>/` per `<plugin>/shared/workspace.md`, with `state.md` from `<plugin>/shared/templates/state.md` (`Mode: followup`, `Status: pr-open`, `PR:` set, and the PR's head branch on the `Integration branch:` line). This standalone run has no `gapkit/<slug>` and no `plan.md`; "Create" in `<plugin>/shared/integration-tree.md` says what it uses instead. Set `Session:` to the current session, so gapkit's gate hook covers this round (`<plugin>/shared/gates.md`), and `Phase: follow-up`.
 
 3. **Gather what's new** since the last round recorded in `state.md` (everything, on the first round):
    - Reviews, review comments and conversation comments, with each author's write access (`untrusted-input.md`). On GitHub, inline review comments come only from the pulls comments API (`gh api repos/<owner>/<repo>/pulls/<n>/comments`); `gh pr view` leaves them out.
@@ -44,7 +44,7 @@ You work one **round**: everything new on the PR since the last round, triaged, 
    - **Conflicts**: merge the base branch yourself and resolve; a conflict you can't resolve with both intents kept is a question for the human.
    - Then spawn a `code-reviewer` on the round's diff, and loop fixes until it passes, two fix rounds at most. Fast-forward the PR branch to the result and run the repo's full test, typecheck and lint commands.
 
-7. **Round Gate 2.** Spawn a `writer` for the replies, one per handled comment, in the repo's language. Present Gate 2 per `<plugin>/shared/gates.md`, with "what was done" covering this round. Typical actions: push the PR branch, reply to comment X, request re-review, create ticket Y, propose lesson L, and, when the PR is merged or closed, the close of "Kept trees" (a) in `<plugin>/shared/integration-tree.md`. The round's attempt branches (`^gapkit/<slug>-r[0-9]+$`) are not an action: delete them automatically after the approved actions, per "At Gate 2" in `<plugin>/shared/integration-tree.md`, and list the unmerged ones in the Gate 2 message. Run the approved actions one at a time and drop the rest.
+7. **Round Gate 2.** Spawn a `writer` for the replies, one per handled comment, in the repo's language. Present Gate 2 per `<plugin>/shared/gates.md`, with "what was done" covering this round. Typical actions: push the PR branch, reply to comment X, request re-review, create ticket Y, propose lesson L. The round's attempt branches (`^gapkit/<slug>-r[0-9]+$`) are not an action: delete them automatically after the approved actions, per "At Gate 2" in `<plugin>/shared/integration-tree.md`, and list the unmerged ones in the Gate 2 message. Run the approved actions one at a time and drop the rest.
 
 8. **Record the round** in `state.md` under **Follow-up rounds**: the round number, each item's ID and its handling, and what was posted. Set **Next step** to "wait for review on PR <n>".
 
@@ -52,7 +52,7 @@ You work one **round**: everything new on the PR since the last round, triaged, 
 
    **Stop rule**: when the same reviewer item comes back failing in a third round, stop and offer the human the three ways forward in `blockers.md`.
 
-9. **Close on merge or close.** Offer the removal of the tree and the local branch per "Kept trees" (a) in `<plugin>/shared/integration-tree.md`. Append a **Follow-up** section to the run's `report.md` (rounds, items, lessons), set `Status: done`, and tell the human in two lines.
+9. **Close on merge or close.** Offer the close in `<plugin>/shared/integration-tree.md` "Kept trees", trigger (a). On the human's yes it removes the tree and its branch, writes the report and sets `Status: done`.
 
 The round is complete when every new item has a handling the human approved or dropped, the approved actions have run, and `state.md` records the round.
 
