@@ -59,3 +59,37 @@ test('the bot path lists every kind of file that runs during install or test', (
     assert.ok(botPath.includes(kind), `missing: ${kind}`)
   }
 })
+
+test('step 1 records the base branch and the bot path fetches it before comparing against it', () => {
+  const step1Start = skill.indexOf('1. **Read first.**')
+  const step1 = skill.slice(step1Start, skill.indexOf('\n2. **', step1Start))
+  assert.ok(step1Start >= 0, 'step 1 heading moved')
+  assert.match(step1, /`gh pr view <n> --json [^`]*baseRefName[^`]*`/)
+  const fetchBase = botPath.indexOf('git fetch origin <base>')
+  const firstCompare = botPath.indexOf('origin/<base>..')
+  assert.ok(fetchBase >= 0, 'the bot path does not fetch the base')
+  assert.ok(fetchBase < firstCompare, 'the base must be fetched before the commands compare against it')
+})
+
+const afterYesStart = step3.indexOf('**After a yes for an untrusted author**')
+const afterYesEnd = step3.indexOf('\n   - ', afterYesStart)
+const afterYes = step3.slice(afterYesStart, afterYesEnd)
+
+test('a yes for an untrusted author, the bot path included, covers one SHA with no second fetch', () => {
+  assert.ok(afterYesStart >= 0 && afterYesEnd > afterYesStart, 'the after-yes bullet is missing or moved')
+  assert.match(afterYes, /the bot path included/)
+  assert.match(afterYes, /the yes covers that one SHA/)
+  assert.match(afterYes, /git worktree add --detach \.gapkit\/review-pr\/<n>\/tree <sha>/)
+  assert.match(afterYes, /no second fetch/)
+  assert.doesNotMatch(afterYes, /record the new head/)
+})
+
+test('a head that moved since the yes does not run until the user sees it and says yes again', () => {
+  assert.match(afterYes, /moved since the yes, the new head doesn't run[^\n]*new commits and the full diff again[^\n]*ask again/)
+})
+
+test('only a trusted author gets the new head recorded after the fetch', () => {
+  const trusted = step3.slice(step3.indexOf('**Trusted author:**'), afterYesStart)
+  assert.match(trusted, /record the new head and say so/)
+  assert.equal(step3.split('record the new head and say so').length - 1, 1, 'the re-record rule appears outside the trusted bullet')
+})
