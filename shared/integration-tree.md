@@ -48,7 +48,7 @@ Gate 1 lists the tools named, each with the one-line ignore the human could add.
    - Copy each path with `cp`, creating its folder first, then check that the tree ignores it too, and delete the copy at once when it doesn't:
 
      ```sh
-     mkdir -p "<tree>/$(dirname "$f")" && cp -p "$f" "<tree>/$f" \
+     mkdir -p -- "<tree>/$(dirname -- "$f")" && cp -p -- "$f" "<tree>/$f" \
        && { git -C "<tree>" check-ignore -q -- "$f" || rm -f -- "<tree>/${f:?}"; }
      ```
 
@@ -61,7 +61,7 @@ Gate 1 lists the tools named, each with the one-line ignore the human could add.
 ## Working in the tree
 
 - **The lead** runs tree commands as `git -C "<tree>" …` or in a subshell, `(cd "<tree>" && …)`, never with a bare `cd`. The tree sits inside the session's working directory, so a bare `cd` carries over to later calls, and a later `git status`, merge or Workflow call would run in the tree by mistake. File edits use absolute paths under `<tree>`.
-- **Writes are guarded.** A `<tree>` folder that isn't a registered worktree (a leftover after "Removal", a wrong path) makes git act on the main checkout around it. So every git write the lead makes in the tree (commit, merge, reset, checkout) runs in one call after the integrator's guard: `(cd "<tree>" && test "$(git rev-parse --show-toplevel)" = "<tree>" && test "$(git branch --show-current)" = "<branch in the tree>" && git …)`. When the guard fails, write nothing and check the tree per "Resume".
+- **Writes are guarded, in every worktree under `.gapkit/`**: the integration tree, debug mode's `debug-tree`, and the tree a `gapkit:pr-followup` round works in. Such a folder that isn't a registered worktree (a leftover after "Removal", a `git worktree add` that failed, a wrong path) makes git act on the main checkout around it. So every git write there (add, commit, merge, fast-forward, reset, checkout) runs in one call after the guard, with `<wt>` the worktree's path as `git rev-parse --show-toplevel` prints it and `<branch>` the branch it should hold: `(cd "<wt>" && test "$(git rev-parse --show-toplevel)" = "<wt>" && test "$(git branch --show-current)" = "<branch>" && git …)`. When the `git worktree add` that should have created it failed, write nothing there and ask the human. When the guard fails, write nothing and check the integration tree per "Resume".
 - **Subagents that work in the tree** (the integrator, QA, the preflight `test-auditor`) start each shell call in the main checkout. Their prompt names the tree, and they run `cd "<tree>" && …` in every command. They never read, print or search the tree's git-ignored files, which may hold copied secrets, and check with `git check-ignore` when unsure.
 - `.gapkit/` is git-ignored, so it isn't in the tree: reach run files by their absolute path.
 - **Upward lookup**: Node, Bun and TypeScript resolve modules by walking up parent folders. With the setup command `none` in a JavaScript repo, the tree resolves the main checkout's `node_modules`, so its tests run against the human's dependencies, not the branch's. Say so at Gate 1 when it applies.
@@ -122,13 +122,13 @@ Used by `--resume` (`<plugin>/shared/handoff.md`) and by `gapkit:pr-followup`, f
 A tree kept for an open PR ("At Gate 2", "With a PR") is removed when the PR is merged or closed. Two triggers, both ending in the close below, which is described here only.
 
 - **(a) `gapkit:pr-followup`** finds the PR merged or closed: it offers the close.
-- **(b) At the start of every lead run**, check each run whose `state.md` has `Status: pr-open` and an `Integration tree:` other than `none`. The check is read-only, a PR state lookup: the tracker tool in that run's `plan.md`, else `gh pr view <n> --json state`. For a PR that is merged or closed, make a one-line offer, for example "PR 15 of run `<slug>` is merged: remove its tree and branch and close the run?". On a yes, run the close.
+- **(b) At the start of every lead run**, check each run whose `state.md` has `Status: pr-open` and an `Integration tree:` other than `none`. The check is read-only, a PR state lookup: the tracker tool in that run's `plan.md`, else `gh pr view <n> --json state`. For a PR that is merged or closed, make a one-line offer that names the branch, for example "PR 15 of run `<slug>` is merged: remove its tree and the local branch `gapkit/<slug>`, and close the run?". On a yes, run the close.
 
 The close:
 
 1. Read the branch the tree holds: `git -C "<tree>" branch --show-current` (`gapkit/<slug>` in a lead run, the PR branch in a standalone run). When that fails or prints nothing, skip step 3 and tell the human no branch was deleted.
 2. Remove the tree per "Removal".
-3. Delete that branch: `git branch -d`, and `git branch -D` only when the PR was merged (a squash merge leaves the branch looking unmerged) or the human says so. After a closed, unmerged PR, name what is on the branch first.
+3. Delete that branch, naming it. First list its commits that are on no remote: `git log "<branch>" --not --remotes --oneline`. When it lists any (a follow-up round whose push the human declined, say), tell the human how many and ask before deleting, even after a merge: a squash merge doesn't contain them. In a standalone run the branch is the human's own PR branch, so always ask before deleting it. Otherwise `git branch -d`, and `git branch -D` only when the PR was merged (a squash merge leaves the branch looking unmerged) or the human says so. After a closed, unmerged PR, name what is on the branch first.
 4. Append a **Follow-up** section to the run's `report.md` (from `<plugin>/shared/templates/report.md` when the run has none, as a standalone run doesn't): the rounds recorded in `state.md`, their items and lessons. Set `Status: done` in `state.md`, and tell the human in two lines.
 
 Neither trigger removes anything without the human's yes. While a tree is kept, the isolated services of the run stop at Gate 2 all the same: the tree stays, the processes don't.

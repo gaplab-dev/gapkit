@@ -32,14 +32,16 @@ const A = args
 // Checked before anything else, so a lead that skips the arg gets an answer instead of empty results.
 // The location check matters as much as the arg: the integrator merges and resets --hard wherever
 // the path points, and git resolves a folder that isn't a worktree to the repo around it.
-const ABSOLUTE = /^(\/|[A-Za-z]:[\\/])/
+const ABSOLUTE = /^(\/|[A-Za-z]:\/)/
+// Forward slashes only: the integrator's guard compares the path with git rev-parse --show-toplevel,
+// which prints forward slashes on every platform, so a backslash path would pass here and fail there.
 // A slug is kebab-case (shared/workspace.md), so it needs no escaping inside the pattern.
 const RUN_TREE = typeof A.slug === 'string' && A.slug
-  ? new RegExp(`[\\\\/]\\.gapkit[\\\\/]runs[\\\\/]${A.slug}[\\\\/]tree$`)
+  ? new RegExp(`/\\.gapkit/runs/${A.slug}/tree$`)
   : null
 if (typeof A.integrationTree !== 'string' || !ABSOLUTE.test(A.integrationTree) || !RUN_TREE || !RUN_TREE.test(A.integrationTree)) {
   return {
-    error: `integrationTree must be the absolute path of the run's integration tree, ending in .gapkit/runs/${A.slug}/tree; got ${JSON.stringify(A.integrationTree)}. Nothing ran. `
+    error: `integrationTree must be the absolute path of the run's integration tree, ending in .gapkit/runs/${A.slug}/tree, with forward slashes as git rev-parse --show-toplevel prints it; got ${JSON.stringify(A.integrationTree)}. Nothing ran. `
       + 'Take it from the "Integration tree:" line in state.md; when that says none, create the tree first (integration-tree.md, "Resume").',
   }
 }

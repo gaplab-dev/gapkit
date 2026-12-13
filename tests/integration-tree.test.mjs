@@ -145,8 +145,12 @@ test('every integrator write runs behind the guard, and the guard checks the top
 
 test('the lead\'s tree writes and the in-tree subagents follow the same rules', () => {
   const working = section(read('shared', 'integration-tree.md'), 'Working in the tree')
-  assert.ok(working.includes('test "$(git rev-parse --show-toplevel)" = "<tree>"'))
+  // The guard covers every worktree under .gapkit/, not only the integration tree.
+  assert.ok(working.includes('test "$(git rev-parse --show-toplevel)" = "<wt>"'))
+  assert.match(working, /debug-tree/)
   assert.match(working, /git check-ignore/)
+  assert.match(read('skills', 'lead', 'modes', 'debug.md'), /integration-tree\.md` "Working in the tree"/)
+  assert.match(read('skills', 'pr-followup', 'SKILL.md'), /"Working in the tree" says: .*behind its guard/)
   const auditor = read('agents', 'test-auditor.md')
   assert.ok(!auditor.includes('cd <tree>'), 'unquoted cd <tree> breaks on a path with a space')
   assert.ok(auditor.includes('cd "<tree>" && '))
@@ -165,6 +169,8 @@ test('a Gate 1 cancel removes the tree preflight created', () => {
 // The close is written once, in "Kept trees"; pr-followup's step 9 points to it, not back.
 test('the kept-tree close has one description and no loop', () => {
   const kept = section(read('shared', 'integration-tree.md'), 'Kept trees')
+  // Unpushed commits on the branch are listed before it is deleted, even after a squash merge.
+  assert.match(kept, /git log "<branch>" --not --remotes/)
   assert.doesNotMatch(kept, /step 9/)
   const followup = read('skills', 'pr-followup', 'SKILL.md')
   assert.match(step(followup, 9), /"Kept trees"/)

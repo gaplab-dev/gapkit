@@ -354,7 +354,9 @@ test('a missing integrationTree returns only an error and calls no agent, even o
 // The tree has one home, .gapkit/runs/<slug>/tree: the repo root, another run's tree or any other
 // folder would put the integrator's merge and reset --hard somewhere else.
 for (const bad of ['tree', './tree', 42, '', null, 'C:tree', '/r', '/r/tree', '/r/s/tree',
-  '/r/.gapkit/runs/other/tree', '/r/.gapkit/runs/s-r2/tree', '/r/.gapkit/runs/s/tree/sub']) {
+  '/r/.gapkit/runs/other/tree', '/r/.gapkit/runs/s-r2/tree', '/r/.gapkit/runs/s/tree/sub',
+  // Backslashes would pass a separator-blind check, then fail the guard: git prints forward slashes.
+  'C:\\r\\.gapkit\\runs\\s\\tree', 'C:/r\\.gapkit\\runs\\s\\tree']) {
   test(`integrationTree ${JSON.stringify(bad)} is rejected the same way`, async () => {
     const { result, calls } = await run(SCRIPT, plan({ integrationTree: bad }), responder())
     assert.deepEqual(Object.keys(result), ['error'])
@@ -369,7 +371,7 @@ test('without a slug no tree location can be checked, so the run is rejected', a
   noCalls(calls)
 })
 
-for (const ok of ['C:\\r\\.gapkit\\runs\\s\\tree', 'C:/r/.gapkit/runs/s/tree', '/r/my repo/.gapkit/runs/s/tree']) {
+for (const ok of ['C:/r/.gapkit/runs/s/tree', '/r/my repo/.gapkit/runs/s/tree']) {
   test(`the run's tree at ${ok} is accepted and the run proceeds`, async () => {
     const { result } = await run(SCRIPT, plan({ integrationTree: ok }), responder())
     assert.equal(result.tickets[0].status, 'done')
