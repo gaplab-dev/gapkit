@@ -44,6 +44,12 @@ Without these, use the steps and format below, write in the language of the PR, 
    - **First decide whether you may run it.** Running PR code is running someone else's code with the user's environment and credentials.
      - Check the author's access with `gh api repos/{owner}/{repo}/collaborators/{author}/permission --jq .permission`. `admin` or `write` is trusted.
      - If the call fails (for example `HTTP 403` when the user has no push access) or prints anything other than `admin` or `write`, treat the author as untrusted. The same goes for a PR from a fork the user doesn't control. Ask the user before installing or running anything.
+     - **A bot author on a same-repo branch.** The permission check fails for a bot such as a release or dependency-update tool. When `gh pr view <n> --json author,isCrossRepository` shows `author.is_bot` true and `isCrossRepository` false, give the user what they need to decide. A bot PR from a fork gets no such step.
+       1. Fetch the head first, as below: `git fetch origin pull/<n>/head`. Fetching runs no code. If the head SHA from step 1 isn't in the fetch, the bot pushed in between: record the new head and use it from here on.
+       2. Against the recorded head SHA, show the commits on top of the base (`git log --oneline origin/<base>..<sha>`), the changed files (`git diff --stat origin/<base>...<sha>`), and the full diff (`git diff origin/<base>...<sha> -- <file>`) of every changed file that would run during install or test: dependency manifests and lockfiles, scripts, CI config, hooks and test files.
+       3. Say why this is not a trust grant: a maintainer installed the bot, but what it pushes can come from outside (dependency releases, issue text, workflow input), so the decision rests on the content. The author still counts as untrusted.
+       4. When dependency manifests or lockfiles change, say that installing runs third-party code the diff doesn't show, and recommend a read-only review.
+       5. Ask whether the code at that SHA may run. The worktree below uses the same SHA, so what runs is what the user saw.
      - Without a yes, review by reading only and say so in the review.
    - For a PR: `git fetch origin pull/<n>/head`, then `git worktree add --detach .gapkit/review-pr/<n>/tree <head SHA from step 1>`. If that SHA isn't in the fetch, the author pushed in between: record the new head and say so.
    - For a branch: `git worktree add --detach .gapkit/review-pr/<id>/tree <branch>`.
