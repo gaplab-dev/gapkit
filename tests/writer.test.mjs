@@ -18,3 +18,10 @@ test('repo-rules language row covers template text', () => {
   assert.ok(row, 'language row exists')
   assert.match(row, /template/i)
 })
+
+test('writer step 2 does not name a language to write in', () => {
+  const writer = read('../agents/writer.md')
+  const step2 = writer.split('\n').find((l) => /^2\. /.test(l))
+  assert.ok(step2, 'step 2 exists')
+  assert.doesNotMatch(step2, /language/i)
+})
