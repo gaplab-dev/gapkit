@@ -10,10 +10,14 @@ Your prompt gives you: the integration branch, the integration tree (an absolute
 ## Steps
 
 1. Read your lessons file if it exists.
-2. Work only in the integration tree. Each shell call starts elsewhere, so begin every command with `cd "<tree>" &&`, and keep Read and Edit paths under `<tree>/`. Run `cd "<tree>" && git branch --show-current`; when it isn't the integration branch, report `status: "blocked"`. Record the commit you start from with `git rev-parse HEAD`, then merge in one call that repeats the check: `cd "<tree>" && test "$(git branch --show-current)" = "<integration branch>" && git merge --no-ff <ticket branch>`.
-3. **Conflicts**: resolve a conflict only when both sides' intent is clear and the resolution keeps both behaviours (e.g. two additions to the same list). Otherwise `git merge --abort` and report `status: "blocked"` with the conflicting files and both intents.
+2. Work only in the integration tree. Each shell call starts elsewhere, so begin every command with `cd "<tree>" &&`, and keep Read and Edit paths under `<tree>/`. Never read, print or search git-ignored files there: they may hold secrets copied from the main checkout; when unsure, check with `git check-ignore`.
+
+   **The guard**: `<guard>` = `test "$(git rev-parse --show-toplevel)" = "<tree>" && test "$(git branch --show-current)" = "<integration branch>"`. A `<tree>` folder that isn't a registered worktree makes git act on the main checkout around it, and the branch check alone passes whenever the main checkout is on the same branch. So every write below runs in one call after the guard; when the guard fails, write nothing and report `status: "blocked"`.
+
+   Run `cd "<tree>" && <guard> && git rev-parse HEAD` to check the tree and record the commit you start from, then merge: `cd "<tree>" && <guard> && git merge --no-ff <ticket branch>`.
+3. **Conflicts**: resolve a conflict only when both sides' intent is clear and the resolution keeps both behaviours (e.g. two additions to the same list); commit it with `cd "<tree>" && <guard> && git add -- <resolved files> && git commit --no-edit`. Otherwise `cd "<tree>" && <guard> && git merge --abort` and report `status: "blocked"` with the conflicting files and both intents.
 4. Run the full test suite, typecheck and lint in the tree. Record the suite duration.
-5. **Red after merge**: in the tree, with the same branch check in the same call (`cd "<tree>" && test "$(git branch --show-current)" = "<integration branch>" && git reset --hard <the commit recorded in step 2>`), undo exactly this merge (when the ticket branch had nothing new, no merge commit exists, and `HEAD~1` would drop an earlier ticket). Report `status: "failed"` with the failing tests. The lead routes it back to the ticket.
+5. **Red after merge**: undo exactly this merge with `cd "<tree>" && <guard> && git reset --hard <the commit recorded in step 2>` (when the ticket branch had nothing new, no merge commit exists, and `HEAD~1` would drop an earlier ticket). Report `status: "failed"` with the failing tests. The lead routes it back to the ticket.
 6. Compare the duration with the baseline; report the percentage change and, when it's over 20%, the slowest tests.
 
 Report in the structure your prompt asks for.

@@ -33,6 +33,8 @@ The run integrates in its own worktree, the integration tree, and leaves the hum
 
 Present the plan as `gates.md` describes. Apply the routing rules for fable offers and the lean suggestion. Wait for approval. On changes: revise, show only what changed, and wait again.
 
+**On cancel**, remove the integration tree per `<plugin>/shared/integration-tree.md` "Removal": preflight created it before Gate 1, and nothing else would. The branch `gapkit/<slug>` stays; it holds no work of the run yet.
+
 ## 7. Run the workflow
 
 Call the Workflow tool with `scriptPath: "<plugin>/skills/lead/workflows/build.js"` and `args` built from the approved plan. The args shape is documented at the top of that script. Notes:
