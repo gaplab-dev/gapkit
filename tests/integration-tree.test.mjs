@@ -84,3 +84,36 @@ test('resume reaches legacy runs that have no Integration tree line', () => {
   const scope = read('shared', 'integration-tree.md').split('\n').find((l) => l.startsWith('Used by `--resume`'))
   assert.match(scope, /is a path,? or .*no `Integration tree:` line/)
 })
+
+// A step citation such as `integration-tree.md` "Create" step 4 breaks silently when the section's
+// steps are renumbered. Inside the doc itself, citations leave the file name out.
+const STEP_CITATION = /"([^"\n]+)" steps? ([0-9]+)(?: to ([0-9]+))?/g
+function numberedSteps(section) {
+  const lines = readFileSync(TREE_DOC, 'utf8').split('\n')
+  const start = lines.indexOf(`## ${section}`)
+  if (start < 0) return new Set()
+  const end = lines.findIndex((l, i) => i > start && l.startsWith('## '))
+  return new Set(lines.slice(start + 1, end < 0 ? undefined : end)
+    .map((l) => /^([0-9]+)\. /.exec(l)?.[1]).filter(Boolean).map(Number))
+}
+function stepCitations() {
+  return markdownFiles(ROOT).flatMap((file) => {
+    const text = readFileSync(file, 'utf8')
+    const own = file === TREE_DOC
+    return [...text.matchAll(STEP_CITATION)]
+      .filter((m) => own || /integration-tree\.md`?\s*$/.test(text.slice(Math.max(0, m.index - 40), m.index)))
+      .map((m) => ({ file: relative(ROOT, file), section: m[1], from: +m[2], to: +(m[3] ?? m[2]) }))
+  })
+}
+
+test('every step citation of an integration-tree.md section names steps that exist', () => {
+  const cited = stepCitations()
+  assert.ok(cited.some((c) => c.file === join('skills', 'pr-followup', 'SKILL.md') && c.section === 'Create'),
+    'pr-followup cites the "Create" step it re-copies config through')
+  const broken = cited.filter((c) => {
+    const have = numberedSteps(c.section)
+    for (let n = c.from; n <= c.to; n++) if (!have.has(n)) return true
+    return false
+  })
+  assert.deepEqual(broken, [])
+})

@@ -42,10 +42,18 @@ Gate 1 lists the tools named, each with the one-line ignore the human could add.
      ```
 
    - Without `.worktreeinclude`, use the repo rule "git-ignored files a fresh worktree needs" (`<plugin>/shared/repo-rules.md`), else the grill's answer. Leave out paths inside ignored dependency or build folders here too.
-   - Copy each path with `cp`, creating its folder first: `mkdir -p "<tree>/$(dirname "$f")" && cp -p "$f" "<tree>/$f"`.
+   - Skip a path the tree's branch tracks (`git -C "<tree>" ls-files --error-unmatch -- "$f"` succeeds): the copy would overwrite a committed file, and the check below would then delete it. Name it to the human, path only.
+   - Copy each path with `cp`, creating its folder first, then check that the tree ignores it too, and delete the copy at once when it doesn't:
+
+     ```sh
+     mkdir -p "<tree>/$(dirname "$f")" && cp -p "$f" "<tree>/$f" \
+       && { git -C "<tree>" check-ignore -q -- "$f" || rm -f -- "<tree>/${f:?}"; }
+     ```
+
+     The tree's `.gitignore` comes from `<start>`, not from the main checkout's working files, so a path ignored in the main checkout can show up untracked in the tree, one `git add -A` away from a commit. When the check fails, tell the human which path isn't ignored on the tree's branch (the path only), and go on without it unless the human resolves it, for example with an ignore rule committed on the branch; then copy it again through this step.
+   - **Every copy goes through this step and its check**: the first copy, a re-copy when the human changes or adds such a file mid-run and asks for it, a secret file the human created (below), and `gapkit:pr-followup`'s copy at the start of each round.
    - **Never read, print or record the values.** No `cat`, `Read`, `grep` or diff on these files; run files hold paths only. The path list is shown to the human with the setup-command approval (step 5).
-   - When the human changes or adds such a file mid-run, copy it again when they ask.
-   - Secret files the human creates for a run go in the main checkout, at an absolute path the lead gives, never in the integration tree or a ticket worktree; the lead copies them into the tree from there.
+   - **Secret files** the human creates for a run go in the main checkout, never in the integration tree or a ticket worktree. Before asking for one, pick its path in the main checkout and confirm there that git ignores it, `git check-ignore -q -- "<path>"` (the file need not exist yet); give the human that path as an absolute path. The lead copies the file into the tree only through this step, with its checks.
 5. **Setup command**: the repo rule "setup command for a fresh worktree" (`repo-rules.md`), run in the tree after the copy: `(cd "<tree>" && <setup command>)`. It is a risky local operation, so the human approves it once, in the same question as starting the test services, which also shows the copied paths. No symlinked dependency folders (`node_modules`, `.venv`): a link would run the branch against the main checkout's dependencies, and an install in the tree would change the human's.
 
 ## Working in the tree
@@ -90,7 +98,7 @@ Gate 1 lists the tools named, each with the one-line ignore the human could add.
 ## Removal
 
 1. `git worktree remove "<tree>"`. Git-ignored files, such as the copied config, don't block it.
-2. When git refuses because of modified or untracked files, run `git -C "<tree>" status --porcelain`. When it lists only test output (coverage, snapshots, temp files), use `git worktree remove --force "<tree>"`. Otherwise show the human what is there and ask.
+2. When git refuses because of modified or untracked files, run `git -C "<tree>" status --porcelain`. When it lists only test output (coverage, snapshots, temp files), use `git worktree remove --force "<tree>"`. Otherwise show the human the paths it lists and ask. Show paths only, never file contents: a file there can hold copied config or a secret.
 3. Check that the folder is gone. Package managers can leave links behind (on Windows, junctions in `node_modules`) that `git worktree remove` doesn't delete. When the folder remains, check it holds no regular files, delete the links without following them, and remove the empty folders.
 4. Set `Integration tree: none` in `state.md`.
 
