@@ -4,6 +4,8 @@ This repo is a Claude Code plugin and its own marketplace. Contribution rules, n
 
 @CONTRIBUTING.md
 
+Member reviews of teammates' PRs follow `review-method.md`; read it before starting one.
+
 ## When editing a skill
 
 - A skill is a document another agent runs. Write its steps with a clear completion criterion and its description as the trigger: what the skill is, then the distinct situations that should fire it.

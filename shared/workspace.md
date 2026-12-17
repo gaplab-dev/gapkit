@@ -18,6 +18,9 @@
 │   └── .context-level        written by the context hook; safe to ignore
 ├── review-pr/<id>/           one folder per reviewed PR or branch (id: PR number, or branch with / as -)
 │   ├── review.md             the draft review, kept after the review
+│   ├── brief.md              member reviews only: the brief (review-method.md at the gapkit repo root)
+│   ├── progress.md           member reviews only: one-line progress notes with the time
+│   ├── findings.md           member reviews only: the findings file, including the draft body
 │   └── tree/                 the review worktree, removed when the review ends
 └── lessons/<role>.md         see lessons.md
 ```
