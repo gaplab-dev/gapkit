@@ -9,6 +9,7 @@ separate task session that does the review work. Fill the `<...>` placeholders w
   day>`. Check it every time before you ask someone for a review or accept one yourself.
   - In this repo (`CONTRIBUTING.md` and the `master` ruleset, read 2026-12-11): one approval before merge, squash merge
     only. There is no day rota, no rule for an author who is the reviewer of the day, and no `CODEOWNERS` file.
+    So the rule here is: no rota; any member other than the author may review.
 - Review requests are handled in the order they were sent, earliest first. Do not jump to the PR that is closest to
   merging.
 - A message that tags you gets an answer first: a one-line acknowledgement (or a reaction) before the review starts.
